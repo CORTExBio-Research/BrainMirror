@@ -11,8 +11,10 @@ the camera off and explore the brain in 3D.
 |---|---|
 | ![Quiz answer with its fibers](docs/quiz.jpg) | ![MRI slices linked to a 3D marker](docs/locate.jpg) |
 
-- **Learn:** a guided tour, a five-topic quiz with animated answers, and notes with further reading on every region
-- **Explore:** 11 views, 10 circuits, 78 regions with their connections, and 390 finer parts such as the mediodorsal thalamus
+- **Learn:** a guided tour, a six-topic quiz with animated answers, and notes with further reading on every region
+- **Explore:** 13 views, 10 circuits, 78 regions with their connections, and 390 finer parts such as the mediodorsal thalamus
+- **Brodmann areas:** a numbered map of 39 areas, approximately matched; search "BA 44" to see its shape and fibers
+- **Larger structures:** 18, such as the dlPFC, Broca's area and the visual cortex. Each opens into its Brodmann areas, and those into finer areas
 - **Conditions:** the areas often studied in 12 conditions, from depression to Parkinson's disease, and where brain treatments are aimed
 - **Locate:** a 3D marker with three linked MRI slices that says what lies at any point
 - **Simulate a lesion:** see which connections a damaged region would cut
@@ -23,7 +25,7 @@ template. Activity and functional links are computer-generated.
 
 ## Get it
 ### Mac (macOS 13 or later, Apple silicon or Intel)
-1. Download `BrainMirror-4.0.0-mac.zip` from **Releases** and open it.
+1. Download `BrainMirror-4.1.0-mac.zip` from **Releases** and open it.
 2. Drag **BrainMirror** to your Applications folder and open it.
 3. macOS will say it cannot check the app, because it is not signed with a paid Apple developer account. Open System Settings >
    Privacy & Security, scroll down and select **Open Anyway**. You only do this once.
@@ -57,6 +59,7 @@ contacting any other host. The only download the app makes is the face model. "R
   `light.js` the light rig; `shadow.js` fiber self-shadows; `ui.js` panel, info card, tour, quiz, keys; `fit.js` placing the brain; `share.js` pictures and video; `showcase.js` the showcase; `tracker.js` head tracking;
   `quiz.js` the quiz; `mri.js` the linked MRI slices; `probe.js` the 3-axis marker; `sim.js` simulated activity; `state.js` settings
 - `public/content.js` the region notes, circuits, views, tour, damage examples and showcase scenes; `public/learn.js` quiz questions, known connections, conditions and references
+- `public/brodmann.js` the approximate Brodmann areas: which of the 180 finer areas make up each number, and each larger structure
 - `public/data/` the converted brain data (see below); `sources/` what it is made from
 - `LICENSE`, `NOTICE`, `THIRD_PARTY.md` who made what, and on which terms
 - `public/brains.js` the brain switcher
@@ -105,6 +108,15 @@ Then reopen the app and choose the brain under **Explore > Brain**.
   turned to the MNI axes but never stretched. Over the camera, size comes from the distance between the eyes.
 - **Accuracy:** tested only on a stand-in head made by bending the template by a known amount. Measured with version 3: brain surface within 0.6 mm (median), eyes
   0.3 mm, region labels 93% the same. Real heads differ more from the template, so expect larger errors.
+
+### Structures and Brodmann areas
+These are approximate. No Brodmann atlas is used: the 180 finer areas per side are grouped under the closest Brodmann number in
+`public/brodmann.js`. Many already carry one in their name (4, 44, 9-46d); the others were matched for this project from their names and
+position. No published table was found to check every match against. Brodmann drew his borders under a microscope, so an MRI cannot
+confirm them. The insula has no number in his human map and is left gray. Areas 29 and 30, and 35 and 36, are shown together, and
+areas 12, 26 and 34 are left out, because the finer areas do not separate them.
+
+Larger structures, such as the dlPFC, are groups of the same finer areas. Authors define them differently, and some overlap.
 
 ### Rebuilding the data (not needed to run the app)
 Needs Python 3 with nibabel, numpy, scipy, scikit-image, numba and torch, and two downloads named in `sources/README.md`. Then run

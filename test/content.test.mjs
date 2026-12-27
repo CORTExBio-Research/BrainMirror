@@ -6,6 +6,8 @@ import { CIRCUITS, DAMAGE, PATHWAYS, REEL, REGIONS, SUBS, TOUR, VIEWS } from '..
 import { amount, tractKey } from '../public/brain.js';
 import { ALIKE, CASES, CONDITIONS, LEARN, LINKS, PART_REFS, PATHS, REFS } from '../public/learn.js';
 
+import { AREAS, areasOf, asked, groupOf, KEYS, KNOWN, matched, members, numberOf, pieces, SHOWN, STRUCTURES, UNNUMBERED } from '../public/brodmann.js';
+
 const file = (n) => readFileSync(new URL(`../public/data/${n}`, import.meta.url));
 const meta = JSON.parse(file('meta.json'));
 const names = new Set(meta.regions.map((r) => r.name));
@@ -55,7 +57,7 @@ test('teaching material points at things that exist', () => {
   for (const o of [...Object.values(LEARN), ...PATHS, ...LINKS, ...CASES, ...CONDITIONS]) for (const k of o.refs) used.add(k);
   for (const [n, l] of Object.entries(PART_REFS)) { assert.ok(shorts.has(n), n); refs({ refs: l }, n); for (const k of l) used.add(k); }
   for (const p of PATHWAYS) for (const k of p.refs ?? []) { assert.ok(REFS[k], k); used.add(k); }
-  used.add('maier'); // the help box
+  used.add('maier'); used.add('zilles'); used.add('strotzer'); // the help box, and the Brodmann cards
   for (const [k, r] of Object.entries(REFS)) { assert.ok(used.has(k), `unused reference ${k}`); assert.match(r.url, /^https:\/\/(doi\.org|www\.ncbi\.nlm\.nih\.gov)\//); }
 });
 test('quiz clues do not give the answer away', () => {
@@ -68,4 +70,22 @@ test('nerves and pathways point at things that exist', () => {
 test('density runs from thin, through the usual look, to every fiber', () => {
   assert.equal(amount(0.5, 14000, 254459), 14000); assert.equal(amount(1, 14000, 254459), 254459); assert.equal(amount(0.25, 14000, 254459), 7000); assert.equal(amount(1, 500, 30), 30); assert.equal(amount(0.5, 500, 0), 0);
   let last = 0; for (let x = 0.02; x <= 1; x += 0.02) { const n = amount(x, 14000, 254459); assert.ok(n >= last); last = n; }
+});
+test('every cortical area has a Brodmann number or is known to have none', () => {
+  const S = meta.subs, H = S.filter((r) => r.atlas === 'HCP'), shorts = new Set(H.map((r) => r.short)), hidden = new Set(['H']); // H, the hippocampus, is shown as a deep structure
+  for (const n of shorts) assert.ok(matched.includes(n), n); for (const n of matched) assert.ok(shorts.has(n) || hidden.has(n), n); assert.equal(new Set(matched).size, matched.length);
+  for (const n of matched) { const a = areasOf(n); assert.equal(a.length > 0, !UNNUMBERED.has(n), n); for (const k of a) assert.ok(AREAS[k], `${n}: ${k}`); assert.equal(new Set(a).size, a.length, n); }
+  for (const r of H) { const own = r.short.match(/^[apdvsi]?(\d+)/), x = numberOf(r); if (x?.exact) assert.ok(x.text.split(/[/, ]+/).includes(own[1]), `${r.short}: ${x.text}`); } // a name such as 46 or 9-46d must agree with its number
+  for (const k of KEYS) { const ids = members(S, k); assert.ok(ids.length >= 2, k); for (const side of ['L', 'R']) assert.ok(ids.some((i) => S[i].side === side), k + side); assert.equal(groupOf(S, new Set(ids)).key, k); assert.ok(AREAS[k].name && AREAS[k].does); }
+  for (const k of [...SHOWN, ...KNOWN.map((x) => x[1])]) assert.ok(AREAS[k], k);
+  assert.deepEqual(asked('BA 44'), ['44']); assert.deepEqual(asked('brodmann area 4'), ['4']); assert.deepEqual(asked('ba 9/46'), ['9', '46']); assert.deepEqual(asked('ba 30'), ['29/30']); assert.equal(asked('basal'), null);
+});
+test('larger structures open into Brodmann areas and finer areas that exist', () => {
+  const S = meta.subs, shorts = new Set(S.filter((r) => r.atlas === 'HCP').map((r) => r.short)); assert.equal(new Set(STRUCTURES.map((t) => t.id)).size, STRUCTURES.length);
+  for (const t of STRUCTURES) {
+    for (const a of t.has) assert.ok(shorts.has(a) && areasOf(a).length, `${t.id}: ${a}`); assert.ok(t.name && t.does && t.keys.length, t.id);
+    const all = pieces(S, { id: t.id }); assert.equal(t.keys.reduce((n, key) => n + pieces(S, { key, id: t.id }).length, 0), all.length, t.id);
+    const got = groupOf(S, new Set(all)); assert.deepEqual(new Set(pieces(S, got)), new Set(all), t.id);
+  }
+  for (const k of KEYS) assert.ok(STRUCTURES.some((t) => t.keys.includes(k)), `BA ${k} is in no structure`);
 });

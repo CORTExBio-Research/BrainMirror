@@ -67,7 +67,7 @@ addEventListener('unhandledrejection', (e) => failed(e.reason?.message || 'unkno
   </div>
 
   <div role="tabpanel" id="tab-regionsTab" hidden>
-    <input type="search" id="search" placeholder="Search by name or function" aria-label="Search regions by name or function">
+    <input type="search" id="search" placeholder="Search dlPFC, BA 44, vision…" aria-label="Search regions by name, function or Brodmann area, such as BA 44">
     <label class="check"><input type="checkbox" id="conn">Show connections of highlighted regions</label>
     <div id="connBox" class="box" hidden>
       <label class="check"><input type="checkbox" id="lesion">Simulate damage (a lesion) there</label>
@@ -81,7 +81,8 @@ addEventListener('unhandledrejection', (e) => failed(e.reason?.message || 'unkno
     <label class="check"><input type="checkbox" id="oneAtATime">Select one region at a time</label>
     <label class="check"><input type="checkbox" id="showLabels">Label every region</label>
     <div class="chips"><button id="clearSel">Clear highlights</button><button id="hideSel">Hide highlighted</button><button id="showAll">Show all</button></div>
-    <div id="regions"><p id="noRegions" class="note" hidden>No region matches that search.</p></div>
+    <section id="areaBox"><h2>Structures and Brodmann areas</h2><p class="note">Select one to highlight it on both sides, with its fibers. The number beside it opens its Brodmann areas, and those open into finer areas. Borders are approximate.</p><div id="areas"></div></section>
+    <div id="regions"><h2>All regions</h2><p id="noRegions" class="note" hidden>No region matches that search.</p></div>
     <p class="note">Hold Shift to add a region to your selection. The number beside a region opens its finer parts. An area that spans several regions is listed under each.</p>
   </div>
 
@@ -108,7 +109,7 @@ addEventListener('unhandledrejection', (e) => failed(e.reason?.message || 'unkno
     <section><h2>Brain</h2>
       <label>Surface opacity<input type="range" id="surface" min="0" max="1" step="0.01"></label>
       <label>Deep structures<input type="range" id="deep" min="0" max="1" step="0.01"></label>
-      <label>Surface color<select id="color"><option value="plain">Natural</option><option value="lobe">By lobe</option><option value="region">By region</option></select></label>
+      <label>Surface color<select id="color"><option value="plain">Natural</option><option value="lobe">By lobe</option><option value="region">By region</option><option value="brodmann">By Brodmann area</option></select></label>
       <label class="on-cam">Dim the camera<input type="range" id="dim" min="0" max="0.9" step="0.01"></label>
     </section>
     <section id="lighting"><h2>Lighting</h2>

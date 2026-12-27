@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { areasOf, KEYS } from './brodmann.js';
 
 const LOBE_COLORS = { Frontal: '#5b9bff', Parietal: '#ffb347', Temporal: '#5fd39a', Occipital: '#d9655c', Cingulate: '#b69cff',
   Insula: '#45c4d6', Subcortical: '#ffe08a', Hindbrain: '#c3dd5a' };
@@ -248,12 +249,35 @@ export class Brain {
     return c;
   }
 
-  subColor(i) { const r = this.meta.subs[i]; return r.kind === 'cortex' ? new THREE.Color(LOBE_COLORS[r.lobe]) : new THREE.Color().setHSL((0.47 + this.meta.subs.filter((q, k) => k < i && q.side === r.side && q.kind !== 'cortex').length * 0.137) % 1, 0.65, 0.62); }
+  areaColor(k) { const i = KEYS.indexOf(k); return new THREE.Color().setHSL((i * 0.381966 + 0.55) % 1, [0.6, 0.45, 0.7][i % 3], [0.62, 0.72, 0.54][i % 3]); } // one color per Brodmann area
+  // Where to write each Brodmann number on the surface: once for the outer and once for the inner side of each half, if it shows there.
+  areaSpots() {
+    if (this.spots) return this.spots; const { pos, nrm, fold, parts, reg } = this.d, S = this.meta.subs, groups = new Map(); this.spots = []; if (!parts) return this.spots;
+    const key = S.map((r) => (r.atlas === 'HCP' ? areasOf(r.short)[0] : undefined));
+    for (let v = 0; v < parts.mesh.length; v++) {
+      const k = parts.mesh[v] && key[parts.mesh[v] - 1]; if (!k || this.meta.regions[reg[v]]?.kind !== 'cortex') continue;
+      const x = pos[v * 3], nx = nrm[v * 3], face = Math.abs(nx) > 0.5 && nx * x < 0 && Math.abs(x) < 14 ? 'inner' : fold[v] <= 60 ? 'outer' : 'groove', id = `${k}|${S[parts.mesh[v] - 1].side}`; // the fold depth counts the whole inner side as deep
+      if (!groups.has(id)) groups.set(id, { inner: [], outer: [], groove: [] }); groups.get(id)[face].push(v);
+    }
+    for (const [id, g] of groups) {
+      const [k, side] = id.split('|'), seen = g.inner.length + g.outer.length, use = ['outer', 'inner'].filter((f) => g[f].length >= Math.max(30, 0.15 * seen)).sort((a, b) => g[b].length - g[a].length); if (!use.length) use.push('groove');
+      for (const f of use) { // the larger one first
+        const list = g[f].length ? g[f] : [...g.outer, ...g.inner], m = [0, 1, 2].map((a) => list.reduce((t, v) => t + pos[v * 3 + a], 0) / list.length); let best = list[0], d = Infinity;
+        for (const v of list) { const e = (pos[v * 3] - m[0]) ** 2 + (pos[v * 3 + 1] - m[1]) ** 2 + (pos[v * 3 + 2] - m[2]) ** 2; if (e < d) { d = e; best = v; } }
+        this.spots.push({ key: k, side, face: f, kind: 'cortex', center: [0, 1, 2].map((a) => pos[best * 3 + a]), normal: [0, 1, 2].map((a) => nrm[best * 3 + a]) });
+      }
+    }
+    return this.spots;
+  }
+
+  subColor(i) { const r = this.meta.subs[i]; if (this.byArea && r.atlas === 'HCP') return this.areaColor(areasOf(r.short)[0]); return r.kind === 'cortex' ? new THREE.Color(LOBE_COLORS[r.lobe]) : new THREE.Color().setHSL((0.47 + this.meta.subs.filter((q, k) => k < i && q.side === r.side && q.kind !== 'cortex').length * 0.137) % 1, 0.65, 0.62); }
 
   // lesion: paint the highlighted regions as damaged tissue, and the others by the share of their fibers that is cut: a Map of region to share
   updateRegions(mode, partners = new Set(), lesion = null, quiz = false) {
     const a = this.regionTex.image.data, any = this.selected.size + this.subs.size > 0; this.xray.visible = any;
     const t = this.subTex.image.data.fill(0); let deep = false;
+    const bytes = (c) => c.toArray().map((v) => Math.round(Math.min(1, v ** (1 / 2.2)) * 255));
+    if (mode === 'brodmann' && !this.selected.size && !lesion && !quiz) this.meta.subs.forEach((r, i) => { const k = r.atlas === 'HCP' && areasOf(r.short)[0]; if (k) t.set([...bytes(this.subs.size ? this.areaColor(k).lerp(new THREE.Color('#8d8794'), 0.75) : this.areaColor(k)), 140], (i + 1) * 4); }); // 140: painted, not highlighted
     for (const i of this.subs) { t.set([...this.subColor(i).toArray().map((v) => Math.round(Math.min(1, v ** (1 / 2.2)) * 255)), 255], (i + 1) * 4); deep ||= this.meta.subs[i].kind !== 'cortex'; }
     this.subTex.needsUpdate = true; if (this.parts) this.parts.visible = deep;
     const kinds = [...this.selected].map((i) => this.meta.regions[i].kind === 'subcortical');
@@ -387,11 +411,12 @@ export class Brain {
     return e.length;
   }
 
-  // Region under a ray, skipping whatever is hidden or cut away.
-  pick(ray) {
+  // Region under a ray, skipping whatever is hidden or cut away. With part: the finer part there instead.
+  pick(ray, part = false) {
     const local = (h) => this.group.worldToLocal(h.point.clone()), reg = this.d.reg;
     const targets = this.cortex.visible ? [this.cortex, this.deep] : [this.deep];
     const hit = ray.intersectObjects(targets, false).find((h) => !this.hidden.has(reg[h.face.a]) && this.inCuts(local(h)));
+    if (part) return hit?.object === this.cortex && this.d.parts ? this.d.parts.mesh[hit.face.a] - 1 : -1;
     return hit ? reg[hit.face.a] : -1;
   }
 }

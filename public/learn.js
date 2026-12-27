@@ -30,6 +30,7 @@ export const REFS = {
   shin: P('Shin and Liberzon, Neuropsychopharmacology, 2010', '10.1038/npp.2009.83'), uddin: P('Uddin and others, Journal of Clinical Neurophysiology, 2017', '10.1097/WNP.0000000000000377'),
   vann: P('Vann and others, Nature Reviews Neuroscience, 2009', '10.1038/nrn2733'), wandell: P('Wandell and others, Neuron, 2007', '10.1016/j.neuron.2007.10.012'),
   woodward: P('Woodward and others, American Journal of Psychiatry, 2012', '10.1176/appi.ajp.2012.12010056'), yeh: P('Yeh and others, NeuroImage, 2018', '10.1016/j.neuroimage.2018.05.027'), zihl: P('Zihl and others, Brain, 1991', '10.1093/brain/114.5.2235'),
+  strotzer: P('Strotzer, Clinical Neuroradiology, 2009', '10.1007/s00062-009-9002-3'), zilles: P('Zilles and Amunts, Nature Reviews Neuroscience, 2010', '10.1038/nrn2776'),
   sAmygdala: S('Amygdala', 'NBK537102'), sBasal: S('Basal ganglia', 'NBK537141'), sBrainstem: S('Brainstem', 'NBK544297'), sFrontal: S('Frontal cortex', 'NBK554483'), sPallidus: S('Globus pallidus', 'NBK557755'),
   sLimbic: S('Limbic system', 'NBK538491'), sMotor: S('Motor cortex', 'NBK542188'), sOccipital: S('Occipital lobe', 'NBK544320'), sCortex: S('Cerebral cortex', 'NBK537247'), sPrefrontal: S('Prefrontal association cortex', 'NBK545214'),
   sNigra: S('Substantia nigra', 'NBK536995'), sSubthalamic: S('Subthalamic nucleus', 'NBK559002'), sThalamus: S('Thalamus', 'NBK542184'),

@@ -5,6 +5,7 @@ import { $, app, cap, el, s } from './state.js';
 import { camera, hooks, isFace, st, wake } from './stage.js';
 import { limitNote } from './light.js';
 import { REGIONS } from './content.js';
+import { areasOf, groupOf, structure } from './brodmann.js';
 
 export const LOBES = ['Frontal', 'Parietal', 'Temporal', 'Occipital', 'Cingulate', 'Insula', 'Subcortical', 'Hindbrain'];
 export const title = (r) => { const n = REGIONS[r.name]?.title ?? cap(r.name); return r.side ? `${n} (${r.side})` : n; };
@@ -26,6 +27,7 @@ export function applyScene() {
   $('lesion').disabled = brain.subs.size > 0; $('lesion').checked = s.lesion;
   brain.reach = s.lesion ? 'all' : s.reach; const found = s.conn ? listConnections() : null;
   const near = new Set(app.probe ? app.probe.ends.slice(0, 5).map(([i]) => i) : !found || s.quiz ? [] : s.focus !== null ? [s.focus] : (s.lesion ? brain.losses().slice(0, 6) : found.rows.slice(0, 8)).map((r) => r.i)); near.delete(-1);
+  const whole = groupOf(brain.meta.subs, brain.subs); brain.byArea = !!whole?.id && !whole.key && structure(whole.id).keys.length > 1 && !s.quiz; // a structure shows each of its Brodmann areas in its own color
   brain.updateRegions(s.color, near, s.conn && s.lesion ? new Map(brain.losses().map((r) => [r.i, r.share])) : null, s.quiz);
   if (s.conn) {
     const k = brain.filterTracts({ show: 'region', focus: s.focus, density: s.density, color: s.lesion ? 'lesion' : s.connColor });
@@ -84,17 +86,29 @@ function connectionNote({ total: found, rows }, { shown, total, extra }) {
 export let labels = [];
 export function buildLabels(near = new Set()) {
   const { brain } = app; $('labels').replaceChildren(); labels = []; if (s.quiz) return;
+  const add = (r, name, color, own, marker = false) => {
+    const e = el('span', { textContent: name }); e.style.setProperty('--c', color);
+    $('labels').append(e); labels.push({ el: e, r, own, marker, p: new THREE.Vector3(...r.center), n: new THREE.Vector3(...r.normal), w: e.offsetWidth, h: e.offsetHeight, shown: false });
+  };
+  const area = !app.probe && groupOf(brain.meta.subs, brain.subs); // a whole Brodmann area gets its number, not the names of its parts
+  if (s.color === 'brodmann' && s.showLabels && !isLit() && !app.probe) { for (const r of brain.areaSpots()) add(r, r.key, `#${brain.areaColor(r.key).getHexString()}`, 0); return; }
   const ids = new Set([...brain.selected, ...near]);
   if (!ids.size && !brain.subs.size) brain.meta.regions.forEach((r, i) => { if (s.showLabels ? i < brain.meta.nr : s.showDeep && r.kind === 'subcortical') ids.add(i); });
   const mark = app.probe && { kind: 'marker', center: s.probe.at, normal: [0, 0, 0] };
   if (mark) for (const i of brain.selected) ids.delete(i); // the marker's label names it
-  for (const [r, name, color, own] of [...(mark ? [[mark, app.probe.name, '#ffffff', 2]] : []), ...(mark ? [] : [...brain.subs]).map((i) => [brain.meta.subs[i], subTitle(brain.meta.subs[i]), `#${brain.subColor(i).getHexString()}`, 1]), ...[...ids].filter((i) => !brain.hidden.has(i)).map((i) => [brain.meta.regions[i], title(brain.meta.regions[i]), s.conn && s.lesion ? (brain.selected.has(i) ? '#ff5a5f' : '#ff8a1f') : LOBE_COLORS[brain.meta.regions[i].lobe], +brain.selected.has(i)])]) {
-    const e = el('span', { textContent: name }); e.style.setProperty('--c', color);
-    $('labels').append(e); labels.push({ el: e, r, own, marker: r === mark, p: new THREE.Vector3(...r.center), n: new THREE.Vector3(...r.normal), w: e.offsetWidth, h: e.offsetHeight, shown: false });
+  for (const [r, name, color, own] of [...(mark ? [[mark, app.probe.name, '#ffffff', 2]] : []), ...(mark || area ? [] : [...brain.subs]).map((i) => [brain.meta.subs[i], subTitle(brain.meta.subs[i]), `#${brain.subColor(i).getHexString()}`, 1]), ...[...ids].filter((i) => !brain.hidden.has(i)).map((i) => [brain.meta.regions[i], title(brain.meta.regions[i]), s.conn && s.lesion ? (brain.selected.has(i) ? '#ff5a5f' : '#ff8a1f') : LOBE_COLORS[brain.meta.regions[i].lobe], +brain.selected.has(i)])]) {
+    add(r, name, color, own, r === mark);
+  }
+  if (area) for (const side of area.sides) {
+    const S = brain.meta.subs, on = [...brain.subs].filter((k) => S[k].side === side), keys = area.key ? [area.key] : [...new Set(on.map((k) => areasOf(S[k].short)[0]))];
+    for (const k of keys) {
+      const own = on.filter((q) => areasOf(S[q].short)[0] === k), mean = [0, 1, 2].map((a) => own.reduce((t, q) => t + S[q].center[a], 0) / own.length), off = (q) => S[q].center.reduce((t, v, a) => t + (v - mean[a]) ** 2, 0);
+      const r = (!area.id && brain.areaSpots().find((q) => q.key === k && q.side === side)) || S[own.sort((a, b) => off(a) - off(b))[0]]; add(r, `BA ${k} (${side})`, `#${brain.subColor(own[0]).getHexString()}`, 1);
+    }
   }
 }
 // With an opaque surface, only label what the viewer can actually see.
-const facing = (l, cam) => s.surface < 0.6 || (l.r.kind === 'cortex' ? !(Math.abs(l.n.x) > 0.4 && l.n.x * l.p.x < 0) && l.n.clone().transformDirection(app.brain.group.matrixWorld).dot(cam.getWorldPosition(new THREE.Vector3()).sub(l.p.clone().applyMatrix4(app.brain.group.matrixWorld)).normalize()) > 0.15 : l.r.kind === 'cerebellum');
+const facing = (l, cam) => s.surface < 0.6 || (l.r.kind === 'cortex' ? (!(Math.abs(l.n.x) > 0.4 && l.n.x * l.p.x < 0) || (l.r.face === 'inner' && (l.p.x < 0 ? s.hi[0] : -s.lo[0]) <= 0)) && l.n.clone().transformDirection(app.brain.group.matrixWorld).dot(cam.getWorldPosition(new THREE.Vector3()).sub(l.p.clone().applyMatrix4(app.brain.group.matrixWorld)).normalize()) > 0.15 : l.r.kind === 'cerebellum');
 const mid0 = new THREE.Vector3(0, -18, 8);
 hooks.drawn.push(() => {
   if (!labels.length) return;

@@ -4,11 +4,12 @@ import { $, app, cap, el, reducedMotion, remember, s } from './state.js';
 import { faceRegion, hooks, isFace, lookFrom, setMode, setSpin, stopCamera, wake, shiftView } from './stage.js';
 import { applyCuts, applyScene, subTitle, title } from './look.js';
 import { REGIONS, SUBS } from './content.js';
+import { AREAS, KNOWN, members, SHOWN } from './brodmann.js';
 import { ALIKE, CASES, LEARN, LINKS, PATHS, REFS } from './learn.js';
-import { act, drawCard, endTour, openRegion, refreshRegions, selectView, sync } from './ui.js';
+import { act, drawCard, endTour, faceArea, openRegion, selectArea, refreshRegions, selectView, sync } from './ui.js';
 
 const ROUND = 10, SECONDS = 20;
-const TOPICS = [['mixed', 'Mix of everything', ['where', 'find', 'role', 'link', 'path', 'case']], ['places', 'Where is it?', ['where', 'find', 'where']], ['roles', 'What does it do?', ['role']], ['wiring', 'What connects to what?', ['link', 'path']], ['cases', 'Clinical cases', ['case']]];
+const TOPICS = [['mixed', 'Mix of everything', ['where', 'find', 'role', 'link', 'path', 'case']], ['places', 'Where is it?', ['where', 'find', 'where']], ['roles', 'What does it do?', ['role']], ['wiring', 'What connects to what?', ['link', 'path']], ['cases', 'Clinical cases', ['case']], ['numbers', 'Brodmann areas', ['number', 'known']]];
 const OUTER = ['precentral', 'postcentral', 'superior frontal', 'rostral middle frontal', 'caudal middle frontal', 'pars triangularis', 'pars opercularis', 'supramarginal', 'inferior parietal', 'superior parietal', 'superior temporal', 'middle temporal', 'inferior temporal', 'lateral occipital', 'cerebellum'];
 let g = null, timer = 0; // the game: { stage: menu | ask | answer | end, topic, n, right, points, streak, marks, missed, used, q }
 export const quizOn = () => !!g;
@@ -33,11 +34,14 @@ const MAKE = {
   role() { const i = region(), name = nameOf(i); return { i, quiet: true, text: 'Which region fits this description?', note: LEARN[name].role + '.', answer: name, options: others(name, (n) => !alike(n, name)) }; },
   link() { const c = fresh(LINKS, (x) => `link:${x.q}`); return { i: at(c.answer, c.answer === 'pericalcarine' || !c.path ? '' : 'L'), quiet: true, text: c.q, answer: c.answer, options: shuffle([c.answer, ...c.others]), refs: c.refs, show: PATHS.find((x) => x.name === c.path) }; },
   path() { const p = fresh(PATHS, (x) => `path:${x.name}`); return { path: p, text: 'Which pathway is this?', answer: p.name, options: shuffle([p.name, ...shuffle(PATHS.filter((x) => x !== p).map((x) => x.name)).slice(0, 3)]), refs: p.refs }; },
+  number() { const k = fresh(SHOWN, (x) => `ba:${x}`); return { ba: k, text: 'Which Brodmann area is highlighted?', answer: `BA ${k}`, options: numbers(k), refs: ['zilles', 'strotzer'] }; },
+  known() { const [what, k] = fresh(KNOWN, (x) => `ba:${x[1]}`); return { ba: k, quiet: true, text: `Which Brodmann area is ${what}?`, answer: `BA ${k}`, options: numbers(k), refs: ['zilles', 'strotzer'] }; },
   case() {
     const c = fresh(CASES.filter((x) => !x.sub || app.brain.meta.subs.some((r) => r.short === x.sub)), (x) => `case:${x.q}`), k = c.sub ? app.brain.meta.subs.findIndex((r) => r.short === c.sub) : -1, name = c.sub ? app.brain.meta.subs[k].name : c.answer;
     return { ...(c.sub ? { k } : { i: at(c.answer) }), quiet: true, text: c.q, answer: name, options: shuffle([name, ...c.others]), why: c.why, refs: c.refs };
   },
 };
+const numbers = (k) => shuffle([k, ...shuffle(SHOWN.filter((x) => x !== k)).slice(0, 3)]).map((x) => `BA ${x}`);
 const R = (i) => app.brain.meta.regions[i], kind = (n) => R(at(n)).kind;
 const at = (name, side = '') => app.brain.meta.regions.findIndex((r) => r.name === name && (!side || r.side === side));
 const label = (n) => (/cerebellum|brainstem/.test(n) ? n : /pars|insula|thalamus|caudate|putamen|pallidum|hippocampus|amygdala|accumbens|cuneus/.test(n) ? n : `${n} region`);
@@ -51,6 +55,7 @@ function next() {
   const { brain } = app, q = g.q; brain.selected.clear(); brain.subs.clear(); s.quiz = true; s.set = -1; s.color = 'plain'; uncut(); setSpin(false); brain.shared.uGrow.value = 1; brain.shared.uBeat.value = 0;
   if (q.path) { showPath(q.path); lookFrom(q.path.view); grow(1.4); }
   else if (q.find || q.quiet) { s.surface = 1; s.deep = 0.6; if (q.find) lookFrom(q.side); else setSpin(!reducedMotion); }
+  else if (q.ba) { for (const i of members(brain.meta.subs, q.ba)) brain.subs.add(i); aimArea(q.ba); beat(); }
   else { brain.selected.add(q.i); aim(q.i); beat(); }
   clearTimeout(timer); g.due = performance.now() + SECONDS * 1000; if (timed) timer = setTimeout(() => answer(null), SECONDS * 1000);
   applyCuts(); sync(); refreshRegions();
@@ -63,6 +68,11 @@ function aim(i) { // turn, and open the brain along the midline to show inner su
   s.surface = deep ? 0.18 : /insula|transverse/.test(r.name) ? 0.35 : 1; // these two lie buried in a groove
   s.deep = deep ? 0.5 : 0.6;
   if (medial) lookFrom(r.side === 'L' ? 'right' : 'left'); else if (deep) lookFrom([r.side === 'L' ? 0.8 : -0.8, 0.2, 0.55]); else if (r.kind === 'cerebellum') lookFrom([0.6, -0.1, -0.8]); else faceRegion(r);
+}
+
+function aimArea(k) { // as aim(), for a Brodmann area
+  const at = app.brain.areaSpots().find((r) => r.key === k && r.side === 'L'), medial = at?.face === 'inner';
+  uncut(); if (medial) s.hi[0] = 0; s.surface = /^(41|42|52)$/.test(k) ? 0.35 : 1; s.deep = 0.6; faceArea(k, 'L');
 }
 
 export function quizPick(i) { if (g?.stage !== 'ask' || !g.q.find || i < 0) return; g.clicked = i; answer(nameOf(i)); }
@@ -90,10 +100,11 @@ function answer(a) {
 function reveal(q) {
   const { brain } = app; s.quiz = false; if (q.path) { applyScene(); return; }
   brain.selected.clear(); brain.subs.clear(); setSpin(false); uncut();
-  if (q.k >= 0) { brain.subs.add(q.k); s.surface = 0.15; s.deep = 0.4; lookFrom([brain.meta.subs[q.k].side === 'L' ? 0.8 : -0.8, 0.2, 0.55]); }
+  if (q.ba) { for (const i of members(brain.meta.subs, q.ba)) brain.subs.add(i); aimArea(q.ba); uncut(); s.surface = 0.18; }
+  else if (q.k >= 0) { brain.subs.add(q.k); s.surface = 0.15; s.deep = 0.4; lookFrom([brain.meta.subs[q.k].side === 'L' ? 0.8 : -0.8, 0.2, 0.55]); }
   else { const i = q.find && nameOf(g.clicked ?? q.i) === q.answer ? g.clicked ?? q.i : q.i; brain.selected.add(i); aim(i); if (i < brain.meta.nr) s.surface = 0.18; uncut(); }
   if (q.show) { const { surface } = s; showPath(q.show); s.surface = surface; lookFrom(q.show.view); }
-  s.conn = !q.show && (q.k >= 0 || q.i < brain.meta.nr); s.lesion = false; s.connColor = 'group'; s.topacity = 0.6; g.clicked = null; applyCuts(); sync(); refreshRegions(); grow(1.6); beat();
+  s.conn = !q.show && (!!q.ba || q.k >= 0 || q.i < brain.meta.nr); s.lesion = false; s.connColor = 'group'; s.topacity = 0.6; g.clicked = null; applyCuts(); sync(); refreshRegions(); grow(1.6); beat();
 }
 
 // ---- animation
@@ -127,7 +138,7 @@ export function drawQuiz(fill, p) {
   if (g.stage === 'end') {
     const top = g.points > g.was, word = g.right === ROUND ? 'Perfect round' : g.right >= 8 ? 'Excellent' : g.right >= 5 ? 'Good going' : 'A good start';
     fill('var(--accent)', TOPICS.find((t) => t[0] === g.topic)[1], `${word}: ${g.right} of ${ROUND}`, [dots(), p(`${g.points} points${top && g.was ? ', a new best' : g.was && !top ? `. Your best is ${g.was}` : ''}.`), g.missed.length > 0 && p('Look again at the ones you missed:')],
-      [...g.missed.filter((q, k, a) => a.findIndex((x) => x.answer === q.answer) === k).map((q) => act(cap(q.answer), () => { q.path ? selectPath(q) : openRegion(q); })), primary(act('Play again', () => begin(g.topic))), act('Choose a topic', startQuiz)]); stack(true); return;
+      [...g.missed.filter((q, k, a) => a.findIndex((x) => x.answer === q.answer) === k).map((q) => act(cap(q.answer), () => { q.path ? selectPath(q) : q.ba ? (selectView('Major bundles'), selectArea(q.ba)) : openRegion(q); })), primary(act('Play again', () => begin(g.topic))), act('Choose a topic', startQuiz)]); stack(true); return;
   }
   const q = g.q, done = g.stage === 'answer', ok = done && g.given === q.answer, kick = `Question ${Math.min(ROUND, g.marks.length + !done)} of ${ROUND} · ${g.points} points${g.streak >= 3 ? ` · ${g.streak} in a row` : ''}`;
   if (!done) {
@@ -137,11 +148,11 @@ export function drawQuiz(fill, p) {
     if (clock) clock.firstChild.animate([{ width: `${Math.max(0, g.due - performance.now()) / SECONDS / 10}%` }, { width: '0%' }], { duration: Math.max(1, g.due - performance.now()), fill: 'forwards' });
     return;
   }
-  const name = q.path ? q.path.name : q.k >= 0 ? subTitle(app.brain.meta.subs[q.k]).replace(/ \([LR]\)$/, '') : cap(q.answer), info = q.path ? null : q.k >= 0 ? SUBS[app.brain.meta.subs[q.k].short] : REGIONS[q.answer], learn = q.path || q.k >= 0 ? null : LEARN[q.answer];
+  const name = q.ba ? `${q.answer}, ${AREAS[q.ba].name.replace(/^(?!Broca)./, (t) => t.toLowerCase())}` : q.path ? q.path.name : q.k >= 0 ? subTitle(app.brain.meta.subs[q.k]).replace(/ \([LR]\)$/, '') : cap(q.answer), info = q.ba ? AREAS[q.ba] : q.path ? null : q.k >= 0 ? SUBS[app.brain.meta.subs[q.k].short] : REGIONS[q.answer], learn = q.ba || q.path || q.k >= 0 ? null : LEARN[q.answer];
   const found = !q.path && s.conn ? app.brain.partners() : null;
   fill(ok ? 'var(--teal)' : '#e9a06b', kick, ok ? `Yes, ${name}` : g.given === null ? `Time’s up: ${name}` : `Not quite: ${name}`, [dots(), ok ? el('p', { className: 'gain', textContent: `+${g.gain} points` }) : g.given && p(`You chose ${g.given}.`),
     q.why && p(q.why), q.show && p(`The fibers shown are the ${q.show.name.toLowerCase()}.`),
-    p(q.path ? q.path.text : info.does), learn && p(learn.wires, 'Connects with:'), found?.total > 0 && el('p', { className: 'fine', textContent: `Traced in this brain, mostly to: ${found.rows.slice(0, 3).map((r) => title(R(r.i))).join(', ')}. Tracing can miss links or invent them.` }), refList(q.refs ?? learn.refs)],
+    p(q.path ? q.path.text : info.does), learn && p(learn.wires, 'Connects with:'), found?.total > 0 && el('p', { className: 'fine', textContent: `Traced in this brain, mostly to: ${found.rows.slice(0, 3).map((r) => title(R(r.i))).join(', ')}. Tracing can miss links or invent them.${q.ba ? ' Brodmann borders here are approximate.' : ''}` }), refList(q.refs ?? learn.refs)],
     [primary(act(g.n >= ROUND ? 'See your score' : 'Next question', () => (g.n >= ROUND ? end() : next()))), act('Stop', () => selectView('Major bundles'))]); stack(false);
 }
 const dots = () => el('div', { className: 'pips', ariaLabel: `${g.right} right so far` }, ...Array.from({ length: ROUND }, (_, k) => el('i', { className: g.marks[k] === undefined ? (k === g.marks.length ? 'now' : '') : g.marks[k] ? 'yes' : 'no' })));

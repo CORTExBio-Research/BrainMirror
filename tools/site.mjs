@@ -20,7 +20,7 @@ for (const f of readdirSync(at('public/data')).filter((f) => f.endsWith('.bin'))
 writeFileSync(path.join(out, 'data/meta.json'), JSON.stringify({ ...meta, packed: true, bytes }));
 
 // A website cannot send its own headers everywhere, so the rule that keeps the page from contacting other hosts goes into the page.
-const csp = readFileSync(at('server.mjs'), 'utf8').match(/const csp = ([\s\S]*?);\n/)[1].split('" +').map((s) => s.trim().replace(/^"|"$/g, '')).join(' ').replace(/ +/g, ' ').replace(/connect-src 'self'/, (m) => (forApp ? m : `${m} https://storage.googleapis.com`));
+const csp = readFileSync(at('server.mjs'), 'utf8').match(/const csp = ([\s\S]*?);\r?\n/)[1].split('" +').map((s) => s.trim().replace(/^"|"$/g, '')).join(' ').replace(/ +/g, ' ').replace(/connect-src 'self'/, (m) => (forApp ? m : `${m} https://storage.googleapis.com`));
 const page = path.join(out, 'index.html'); writeFileSync(page, readFileSync(page, 'utf8').replace(/<meta charset="?utf-8"?>/i, (m) => `${m}\n<meta http-equiv="Content-Security-Policy" content="${csp}">`));
 if (!readFileSync(page, 'utf8').includes('Content-Security-Policy')) throw new Error('index.html has no charset tag to put the content rule after');
 const size = (d) => readdirSync(d, { withFileTypes: true }).reduce((t, e) => t + (e.isDirectory() ? size(path.join(d, e.name)) : statSync(path.join(d, e.name)).size), 0);

@@ -8,6 +8,7 @@ import { applyCuts, applyLook, applyScene, isLit, LOBES, pct, subTitle, title } 
 import { AXIS_COLORS, buildProbe, goTo, moveTo, probeMouse, refreshProbe, setProbe, step, stepSideways } from './probe.js';
 import { applyFit, hideBrain, nudge, recenter, resetFit, showEyes, startAlign } from './fit.js';
 import { CIRCUITS, DAMAGE, PATHWAYS, REGIONS, SUBS, TOUR, VIEWS } from './content.js';
+import { areasOf, AREAS, asked, groupOf, KEYS, numberOf, pieces, structure, STRUCTURES } from './brodmann.js';
 import { CONDITIONS, LEARN, partRefs } from './learn.js';
 import { buildMri, drawMri } from './mri.js';
 import { drawQuiz, quizKey, quizOn, quizPick, refList, startQuiz, stopQuiz } from './quiz.js';
@@ -53,7 +54,7 @@ function markCurrent() { for (const b of document.querySelectorAll('[data-view]'
 function custom() { if (current && !current.id) { current = null; markCurrent(); drawCard(); } }
 let zoomed = 0; // the zoom a small nerve was given, undone by the next view
 function show(look, ref) {
-  if (zoomed && s.zoom === zoomed) setZoom(1); zoomed = 0; if (stopQuiz()) resetCuts(); app.only = null; setProbe(false); Object.assign(s, structuredClone(DEFAULTS), structuredClone(look)); app.brain.selected.clear(); app.brain.subs.clear(); current = ref; cardClosed = false;
+  whole(); if (zoomed && s.zoom === zoomed) setZoom(1); zoomed = 0; if (stopQuiz()) resetCuts(); app.only = null; setProbe(false); Object.assign(s, structuredClone(DEFAULTS), structuredClone(look)); app.brain.selected.clear(); app.brain.subs.clear(); current = ref; cardClosed = false;
 }
 export function selectView(name) { const v = VIEWS.find((x) => x.name === name); show(v.look, v); finish(); if (v.from) lookFrom(v.from); }
 export function selectCircuit(id) {
@@ -123,9 +124,32 @@ export function toggleSub(i, add) {
   if (brain.subs.has(i)) { for (const p of r.parents) brain.hidden.delete(p); faceRegion(r); }
   s.focus = null; s.lesion = false; cardClosed = false; sync(); markCurrent(); refreshRegions();
 }
+// Highlights a whole Brodmann area (key), a structure (id) or the piece of one inside the other, on both sides or on one.
+let inside = null; // the structure being explored, so its Brodmann areas can lead back to it
+export const selectArea = (key, o) => selectGroup({ key }, o);
+export function selectGroup(want, { side = '', from = true } = {}) {
+  const { brain } = app, { subs } = brain.meta, ids = pieces(subs, want).filter((i) => !side || subs[i].side === side); if (quizOn() || !ids.length) return;
+  inside = want.id ?? null; const map = s.color === 'brodmann', again = ids.length === brain.subs.size && ids.every((i) => brain.subs.has(i)); whole();
+  if (s.probe.on) toggleProbe(false); if (current?.id) selectView('Major bundles'); endTour(); app.only = null; current = null; s.lesion = false; s.focus = null; cardClosed = false; brain.selected.clear(); brain.subs.clear();
+  if (again) { if (map) { s.conn = false; s.surface = 1; } }
+  else { for (const i of ids) { brain.subs.add(i); for (const p of subs[i].parents) brain.hidden.delete(p); } s.conn = true; s.surface = Math.min(s.surface, 0.3); if (from) want.id ? faceParts(ids.filter((i) => subs[i].side === (side || 'L'))) : faceArea(want.key, side || 'L'); }
+  sync(); markCurrent(); refreshRegions();
+}
+function faceParts(ids) { // turn to where these parts can be seen: from outside, or across the midline for the inner surface
+  const S = app.brain.meta.subs, mean = (f) => ids.reduce((t, i) => t + f(S[i]), 0) / ids.length, center = [0, 1, 2].map((a) => mean((r) => r.center[a]));
+  if (mean((r) => r.normal[0] * Math.sign(r.center[0])) < -0.3) lookFrom(center[0] < 0 ? 'right' : 'left'); else faceRegion({ kind: 'cortex', center });
+}
+let half = false; // one half was taken away by these buttons
+const whole = () => { if (half) { half = false; s.mri = true; resetCuts(); } };
+function innerSide(side) {
+  const on = side === 'L' ? s.hi[0] === 0 : s.lo[0] === 0; s.lo = [...CUT_RANGE.lo]; s.hi = [...CUT_RANGE.hi]; s.mri = on; if (!on) (side === 'L' ? s.hi : s.lo)[0] = 0; half = !on;
+  sync(); applyCuts(); applyScene(); drawCard(); lookFrom((side === 'L') === on ? 'left' : 'right');
+}
+export function faceArea(key, side) { const at = app.brain.areaSpots().find((r) => r.key === key && r.side === side); if (at) at.face === 'inner' ? lookFrom(side === 'L' ? 'right' : 'left') : faceRegion(at); }
 export function refreshRegions() {
   const { brain } = app; if (brain.selected.size) brain.subs.clear();
-  for (const b of $('regions').querySelectorAll('.sub')) b.setAttribute('aria-pressed', brain.subs.has(+b.dataset.sub));
+  const g = groupOf(brain.meta.subs, brain.subs); for (const b of $('areas').querySelectorAll('.n')) b.setAttribute('aria-pressed', !!g && (b.dataset.key ?? '') === (g.key ?? '') && (!b.dataset.key ? b.dataset.id === g.id : g.id ? b.dataset.id === g.id : pieces(brain.meta.subs, b.dataset).length === pieces(brain.meta.subs, { key: g.key }).length));
+  for (const b of $('tab-regionsTab').querySelectorAll('.sub')) b.setAttribute('aria-pressed', brain.subs.has(+b.dataset.sub));
   for (const row of $('regions').querySelectorAll('.r[data-i]')) {
     const i = +row.dataset.i, off = brain.hidden.has(i); row.classList.toggle('off', off);
     row.querySelector('.n').setAttribute('aria-pressed', brain.selected.has(i)); row.querySelector('.h').textContent = off ? 'Show' : 'Hide';
@@ -141,11 +165,26 @@ function buildRegions() {
     const list = el('div', { className: 'subs', hidden: true }), open = btn('more', `${ids.length}`, () => expand(open.getAttribute('aria-expanded') !== 'true'), `Parts of ${name}`);
     open.title = `${ids.length} ${ids.length === 1 ? 'part' : 'parts'}`; open.setAttribute('aria-expanded', false);
     const expand = (on) => {
-      if (on && !list.children.length) for (const i of ids) { const b = btn('sub', subTitle(S[i]), (e) => toggleSub(i, e.shiftKey || e.metaKey)); b.dataset.sub = i; b.setAttribute('aria-pressed', brain.subs.has(i)); list.append(b); }
+      if (on && !list.children.length) for (const i of ids) { const b = btn('sub', `${subTitle(S[i])}${numberOf(S[i]) ? ` · BA ${numberOf(S[i]).text}` : ''}`, (e) => toggleSub(i, e.shiftKey || e.metaKey)); b.dataset.sub = i; b.setAttribute('aria-pressed', brain.subs.has(i)); list.append(b); }
       list.hidden = !on; open.setAttribute('aria-expanded', on);
     };
     return Object.assign(list, { open, expand, ids });
   };
+  // Larger structures, each opening into its Brodmann areas, and those into the finer areas.
+  $('areaBox').hidden = !S.some((r) => r.atlas === 'HCP');
+  for (const t of STRUCTURES) {
+    const list = el('div', { className: 'subs', hidden: true }), line = (label, want, below, count, what) => {
+      const open = btn('more', `${count}`, () => below.expand(open.getAttribute('aria-expanded') !== 'true'), `${what} of ${label}`), n = btn('n', label, () => selectGroup(want)); open.title = `${count} ${what.toLowerCase()}`; open.setAttribute('aria-expanded', false); n.setAttribute('aria-pressed', false); if (want.id) n.dataset.id = want.id; if (want.key) n.dataset.key = want.key;
+      below.expand = (on) => { below.hidden = !on; open.setAttribute('aria-expanded', on); below.fill?.(on); }; return el('div', { className: 'r' }, n, open);
+    };
+    const row = line(t.short ? `${t.name} (${t.short})` : t.name, { id: t.id }, list, t.keys.length, t.keys.length === 1 ? 'Brodmann area' : 'Brodmann areas');
+    for (const key of t.keys) {
+      const ids = pieces(S, { key, id: t.id }), fine = el('div', { className: 'subs', hidden: true }), part = ids.length < pieces(S, { key }).length;
+      fine.fill = (on) => { if (on && !fine.children.length) for (const i of ids) { const b = btn('sub', subTitle(S[i]), (e) => toggleSub(i, e.shiftKey || e.metaKey)); b.dataset.sub = i; b.setAttribute('aria-pressed', app.brain.subs.has(i)); fine.append(b); } };
+      const r = line(`BA ${key}${part ? ', part' : ''} · ${AREAS[key].name}`, { key, id: t.id }, fine, ids.length, 'Finer areas'); r.dataset.key = key; list.append(r, fine);
+    }
+    const box = el('div', { className: 'group' }, row, list); box.dataset.id = t.id; box.list = list; $('areas').append(box);
+  }
   for (const lobe of LOBES) {
     const ids = brain.meta.regions.flatMap((r, i) => (r.lobe === lobe ? [i] : [])), h = el('h3', {}, el('span', { textContent: lobe })); h.style.setProperty('--c', LOBE_COLORS[lobe]);
     h.append(btn('h', 'Highlight', () => { if (current?.id) { brain.selected.clear(); current = null; s.ends = 'all'; s.both = false; s.set = 0; sync(); markCurrent(); } flip(brain.selected, ids); refreshRegions(); }, `Highlight all ${lobe}`), btn('h', 'Hide', () => { flip(brain.hidden, ids); refreshRegions(); }, `Hide or show all ${lobe}`));
@@ -163,9 +202,14 @@ function buildRegions() {
   }
   const subText = (i) => { const r = S[i], n = SUBS[r.short]; return `${subTitle(r)} ${r.short} ${n ? n.does : ''}`.toLowerCase(); };
   $('search').addEventListener('input', () => {
-    const q = $('search').value.trim().toLowerCase(); let total = 0;
+    const q = $('search').value.trim().toLowerCase(), ba = asked(q); let total = 0, groups = 0;
+    for (const box of $('areas').children) {
+      const t = structure(box.dataset.id), self = !ba && `${t.name} ${t.short} ${t.does}`.toLowerCase().includes(q), hits = !q ? [] : t.keys.filter((k) => (ba ? ba.includes(k) : q.length > 2 && AREAS[k].name.toLowerCase().includes(q)));
+      box.hidden = !!q && !self && !hits.length; groups += !box.hidden; box.list.expand(hits.length > 0 || (self && q.length > 1)); for (const r of box.list.querySelectorAll('.r')) { r.hidden = hits.length > 0 && !hits.includes(r.dataset.key); if (r.hidden || !q) r.nextSibling.expand(false); }
+    }
+    $('areaBox').hidden = !groups || !S.some((r) => r.atlas === 'HCP'); total += groups;
     for (const box of $('regions').children) { if (box.id) continue; let any = 0; for (const r of box.querySelectorAll('.r')) {
-      const reg = brain.meta.regions[r.dataset.i], self = `${reg ? `${title(reg)} ${REGIONS[reg.name].does}` : r.textContent}`.toLowerCase().includes(q), hits = q.length > 1 && r.list ? r.list.ids.filter((i) => subText(i).includes(q)) : [];
+      const reg = brain.meta.regions[r.dataset.i], self = `${reg ? `${title(reg)} ${REGIONS[reg.name].does}` : r.textContent}`.toLowerCase().includes(q) && !ba, hits = q.length > 1 && r.list ? r.list.ids.filter((i) => (ba ? areasOf(S[i].short).some((k) => ba.includes(k)) : subText(i).includes(q))) : [];
       if (r.list) { r.list.expand(hits.length > 0 || (!q && r.list.ids.some((i) => brain.subs.has(i)))); for (const b of r.list.children) b.hidden = hits.length > 0 && !hits.includes(+b.dataset.sub); }
       const ok = self || hits.length > 0; r.hidden = !ok; any += ok;
     } box.hidden = !any; total += any; }
@@ -173,9 +217,18 @@ function buildRegions() {
   });
 }
 
+// Brodmann areas whose finer parts lie mostly in this region.
+const numbersIn = (i) => { const has = new Set(app.brain.meta.subs.filter((r) => r.atlas === 'HCP' && r.parents[0] === i).map((r) => areasOf(r.short)[0])); return KEYS.filter((k) => has.has(k)); };
+
 // ---- the card on the picture: explains whatever is on show
 let cardClosed = false;
 export const act = (label, fn, on) => { const b = el('button', { type: 'button', textContent: label }); if (on !== undefined) b.setAttribute('aria-pressed', on); b.addEventListener('click', fn); return b; };
+// The way back up from a finer area: to its Brodmann area, or to the structure if that Brodmann area is this one area alone.
+function wider(r, side) {
+  const { subs } = app.brain.meta, key = r.atlas === 'HCP' && areasOf(r.short)[0], t = inside && structure(inside); if (!key) return []; const id = t?.has.has(r.short) ? inside : undefined;
+  if (pieces(subs, { key, id }).length > 2) return [act(`All of BA ${key}`, () => selectGroup({ key, id }, { side }))];
+  return id ? [act(`Back to ${t.short || t.name}`, () => selectGroup({ id }, { side }))] : [];
+}
 export function drawCard() {
   const { brain } = app, card = $('card'), only = brain.selected.size === 1 ? [...brain.selected][0] : -1;
   const fill = (color, kicker, heading, parts, actions = []) => {
@@ -192,14 +245,28 @@ export function drawCard() {
   if (reelOn()) return; // the showcase fills the card itself
   if (cardClosed) { card.hidden = true; return; }
   if (app.probe) return drawProbe(fill, p);
+  const area = groupOf(brain.meta.subs, brain.subs);
+  if (area && (brain.subs.size > 1 || s.color === 'brodmann')) {
+    const { subs } = brain.meta, found = brain.partners('all'), t = area.id && structure(area.id), a = AREAS[area.key], own = [...new Set([...brain.subs].map((i) => subs[i].short))], one = area.sides.length === 1 && area.sides[0], where = one ? { L: 'left side', R: 'right side' }[one] : 'both sides';
+    const near = area.id ? [] : [...new Set(subs.filter((r) => areasOf(r.short)[1] === area.key).map((r) => r.short))], up = area.key && structure(area.id ?? inside), again = (o) => selectGroup({ key: area.key, id: area.id ?? (up?.keys.includes(area.key) ? inside : undefined) }, o);
+    // The dropdown one level down: a structure's Brodmann areas, or a Brodmann area's finer areas.
+    const pick = el('select'), within = up?.keys.length > 1 && up.keys.includes(area.key) ? up : null, side = one || ''; pick.setAttribute('aria-label', 'Look closer'); pick.append(new Option(area.key ? 'Finer areas…' : 'Brodmann areas…', ''));
+    if (area.key) for (const i of [...brain.subs].sort((x, y) => subs[x].side.localeCompare(subs[y].side))) pick.append(new Option(subTitle(subs[i]), i)); else for (const k of t.keys) pick.append(new Option(`BA ${k}: ${AREAS[k].name}`, k));
+    pick.onchange = () => { if (pick.value === '') return; area.key ? toggleSub(+pick.value) : selectGroup({ key: pick.value, id: t.id }, { side }); };
+    return fill(`#${brain.subColor([...brain.subs][0]).getHexString()}`, `${area.key ? 'Brodmann area' : 'Structure'} · ${where}`, area.key ? `BA ${area.key}: ${a.name}` : t.short ? `${t.name} (${t.short})` : t.name, [area.key && t && p(`The part of BA ${area.key} that belongs to the ${t.short || t.name}.`), p(area.key ? a.does : t.does),
+      !area.key && p(t.keys.map((k) => `${k}${pieces(subs, { key: k, id: t.id }).length < pieces(subs, { key: k }).length ? ' (part)' : ''}`).join(', '), t.keys.length > 1 ? 'Brodmann areas:' : 'Brodmann area:'),
+      found.total > 0 && p(found.rows.slice(0, 3).map((q) => `${title(brain.meta.regions[q.i])} ${pct(q.n / found.total)}`).join(', '), 'Most fibers to:'),
+      area.key && p(own.join(', '), own.length > 1 ? 'Built from these finer areas:' : 'Built from this finer area:'), near.length > 0 && p(near.join(', '), 'Partly in it:'), el('p', { className: 'fine', textContent: `Approximate. ${area.key ? 'Brodmann drew his borders under a microscope; an MRI cannot show them.' : 'Authors draw this structure’s borders differently.'}${found.total ? ` ${found.total.toLocaleString()} fibers.` : ''}` }), refList(['zilles', 'strotzer']), (brain.subs.size > area.sides.length || !area.key) && el('label', { className: 'closer' }, 'Look closer', pick)],
+    [...(within ? [act(`Back to ${within.short || within.name}`, () => selectGroup({ id: within.id }, { side }))] : []), act('Connections', () => { s.conn = !s.conn; s.focus = null; sync(); refreshRegions(); }, s.conn), ...(one ? [act('Both sides', () => again())] : [act('Left only', () => again({ side: 'L' })), act('Right only', () => again({ side: 'R' }))])]);
+  }
   const pair = brain.subs.size === 2 && new Set([...brain.subs].map((i) => brain.meta.subs[i].short + brain.meta.subs[i].atlas)).size === 1;
   if (brain.subs.size === 1 || pair) {
     const i = [...brain.subs][0], r = brain.meta.subs[i], info = SUBS[r.short], within = [...new Set(r.parents.map((k) => title(brain.meta.regions[k]).replace(/ \([LR]\)$/, '')))].join(', '), found = brain.partners('all'), other = pair ? -1 : brain.meta.subs.findIndex((q) => q.short === r.short && q.atlas === r.atlas && q.side !== r.side);
     return fill(`#${brain.subColor(i).getHexString()}`, [within ? `Part of ${within}` : 'Subthalamus', pair ? 'both sides' : { L: 'left side', R: 'right side' }[r.side]].filter(Boolean).join(' · '), subTitle(r).replace(/ \([LR]\)$/, ''), [
-      p(info ? info.does : 'One of 180 areas per side that the Human Connectome Project mapped from the cortex’s structure, activity and connections.'), info?.clinic && p(info.clinic, 'In the clinic:'), info?.note && el('p', { className: 'fine', textContent: info.note }),
+      p(info ? info.does : 'One of 180 areas per side that the Human Connectome Project mapped from the cortex’s structure, activity and connections.'), info?.clinic && p(info.clinic, 'In the clinic:'), numberOf(r) && p(`${numberOf(r).text}, ${numberOf(r).exact ? 'as its name suggests' : 'by its position'} (${AREAS[areasOf(r.short)[0]].name.toLowerCase().replace(/broca|wernicke/g, (t) => cap(t))}).`, 'Closest Brodmann area:'), info?.note && el('p', { className: 'fine', textContent: info.note }),
       found.total > 0 && p(found.rows.slice(0, 3).map((q) => `${title(brain.meta.regions[q.i])} ${pct(q.n / found.total)}`).join(', '), 'Most fibers to:'),
       el('p', { className: 'fine', textContent: `${r.atlas === 'Drawing' ? 'No traced fibers' : `${found.total.toLocaleString()} fibers`}${r.atlas === 'THOMAS' ? ' to the cortex' : ''}${pair ? '' : ` · MNI ${(r.mni ?? r.center).map((v) => Math.round(v)).join(', ')} mm${r.mni ? ' (in the average brain)' : ''}`}` }), refList(partRefs(r.short))],
-    [act('Connections', () => { s.conn = !s.conn; s.focus = null; sync(); refreshRegions(); }, s.conn), ...(other >= 0 ? [act('Other side', () => { brain.subs.clear(); brain.subs.add(other); s.focus = null; faceRegion(brain.meta.subs[other]); refreshRegions(); })] : [])]);
+    [...wider(r, pair ? '' : r.side), act('Connections', () => { s.conn = !s.conn; s.focus = null; sync(); refreshRegions(); }, s.conn), ...(other >= 0 ? [act('Other side', () => { brain.subs.clear(); brain.subs.add(other); s.focus = null; faceRegion(brain.meta.subs[other]); refreshRegions(); })] : [])]);
   }
   if (only >= 0) {
     const r = brain.meta.regions[only], info = REGIONS[r.name], other = r.side && brain.meta.regions.findIndex((q) => q.name === r.name && q.side !== r.side), found = brain.partners('all'), top = found.rows.slice(0, 3), low = r.lobe === 'Hindbrain' ? brain.partners('deep').rows.slice(0, 4) : [];
@@ -208,14 +275,15 @@ export function drawCard() {
     if (hurt) return fill('#ff5a5f', ['Simulated damage', { L: 'left side', R: 'right side' }[r.side]].filter(Boolean).join(' · '), title(r).replace(/ \([LR]\)$/, ''), [p(info.does, 'Normally:'), p(current?.id && current.region === r.name && current.side === r.side ? current.text : info.clinic, current?.region ? 'What damage can cause:' : 'In the clinic:'),
       worst.length && p(worst.map((q) => `${title(brain.meta.regions[q.i])} ${pct(q.share)}`).join(', '), 'Loses the most connections:'), el('p', { className: 'fine', textContent: 'Red is the damage. Orange regions lose part of their traced fibers, brighter for a larger share. General teaching information: real symptoms depend on the person and the injury.' }), LEARN[r.name] && refList(LEARN[r.name].refs)],
       [act('Undo the damage', toggle('lesion'), true), ...(other >= 0 && r.side ? [act('Other side', () => { brain.selected.clear(); brain.selected.add(other); current = null; markCurrent(); s.focus = null; faceRegion(brain.meta.regions[other]); refreshRegions(); })] : [])]);
-    return fill(LOBE_COLORS[r.lobe], [LOBE_NAMES[r.lobe] ?? `${r.lobe} lobe`, { L: 'left side', R: 'right side' }[r.side]].filter(Boolean).join(' · '), title(r).replace(/ \([LR]\)$/, ''), [p(info.does), p(info.clinic, 'In the clinic:'), LEARN[r.name] && p(LEARN[r.name].wires, 'Connects with:'),
+    return fill(LOBE_COLORS[r.lobe], [LOBE_NAMES[r.lobe] ?? `${r.lobe} lobe`, { L: 'left side', R: 'right side' }[r.side]].filter(Boolean).join(' · '), title(r).replace(/ \([LR]\)$/, ''), [p(info.does), p(info.clinic, 'In the clinic:'), LEARN[r.name] && p(LEARN[r.name].wires, 'Connects with:'), r.kind === 'cortex' && numbersIn(only).length > 0 && p(numbersIn(only).join(', '), 'Brodmann areas, roughly:'),
       top.length && p(top.map((q) => `${title(brain.meta.regions[q.i])} ${pct(q.n / found.total)}`).join(', '), 'Most fibers here:'), low.length > 0 && p(low.map((q) => title(brain.meta.regions[q.i])).join(', '), 'Deep structures reached:'),
       only < brain.meta.nr && el('p', { className: 'fine', textContent: `MNI ${(r.mni ?? r.center).map((v) => Math.round(v)).join(', ')} mm${r.mni ? ' (in the average brain)' : ''}` }), LEARN[r.name] && refList(LEARN[r.name].refs)],
     [...(only < brain.meta.nr ? [act('Connections', toggle('conn'), s.conn && !s.lesion), act('Simulate damage', toggle('lesion'), false)] : []), ...(other >= 0 && r.side ? [act('Other side', () => { brain.selected.clear(); brain.selected.add(other); s.focus = null; faceRegion(brain.meta.regions[other]); refreshRegions(); })] : [])]);
   }
   if (current?.treat) { const c = current, t = targetOf(c); return fill('var(--accent)', 'Condition', c.name, [p(c.text), p(c.treat, 'Treatment:'), refList(c.refs), el('p', { className: 'fine', textContent: 'Areas often studied, not a sign that someone has this. General information, not medical advice. If you are worried about your health, talk to a doctor.' })], t ? [act(c.target.label, () => openRegion(t))] : []); }
   if (current?.refs && !current.treat) return fill('var(--accent)', 'Pathway', current.name, [p(current.text), refList(current.refs)]);
-  if (current?.text) return fill(current.id ? 'var(--accent)' : 'var(--teal)', current.id ? 'Circuit' : 'View', current.name, [p(current.text), current.id && el('p', { className: 'fine', textContent: 'Approximate: built from whole atlas regions.' })]);
+  if (current?.text) return fill(current.id ? 'var(--accent)' : 'var(--teal)', current.id ? 'Circuit' : 'View', current.name, [p(current.text), current.id && el('p', { className: 'fine', textContent: 'Approximate: built from whole atlas regions.' })],
+    current.look?.color === 'brodmann' ? [act('Inner side, left', () => innerSide('L'), s.hi[0] === 0), act('Inner side, right', () => innerSide('R'), s.lo[0] === 0)] : []);
   card.hidden = true;
 }
 
@@ -337,14 +405,15 @@ function keyboard() {
 }
 function mouse() {
   const gl = $('gl'), ray = new THREE.Raycaster(); let drag = null, down = null, tipAt = 0;
-  const under = (e) => { const b = gl.getBoundingClientRect(); let x = ((e.clientX - b.left) / b.width) * 2 - 1; if (isFace()) x = -x; ray.setFromCamera(new THREE.Vector2(x, 1 - ((e.clientY - b.top) / b.height) * 2), camera()); return app.brain.pick(ray); };
+  const under = (e, part) => { const b = gl.getBoundingClientRect(); let x = ((e.clientX - b.left) / b.width) * 2 - 1; if (isFace()) x = -x; ray.setFromCamera(new THREE.Vector2(x, 1 - ((e.clientY - b.top) / b.height) * 2), camera()); return app.brain.pick(ray, part); };
   gl.addEventListener('wheel', (e) => { e.preventDefault(); setZoom(s.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002))); }, { passive: false });
   gl.addEventListener('pointerdown', (e) => { drag = down = [e.clientX, e.clientY]; $('tip').hidden = true; gl.setPointerCapture(e.pointerId); });
   gl.addEventListener('pointermove', (e) => {
     if (!drag) { // name the region under the pointer
       if (isFace() || quizOn() || e.pointerType === 'touch' || performance.now() - tipAt < 90) return;
       tipAt = performance.now(); const i = under(e), t = $('tip'), b = $('stage').getBoundingClientRect(); t.hidden = i < 0; gl.style.cursor = i < 0 ? '' : 'pointer';
-      if (i >= 0) { t.textContent = title(app.brain.meta.regions[i]); t.style.transform = `translate(${e.clientX - b.left + 14}px,${e.clientY - b.top + 14}px)`; } return;
+      const r = s.color === 'brodmann' && i >= 0 && app.brain.meta.subs[under(e, true)], k = r && areasOf(r.short)[0];
+      if (i >= 0) { t.textContent = k ? `BA ${k}: ${AREAS[k].name}` : title(app.brain.meta.regions[i]); t.style.transform = `translate(${e.clientX - b.left + 14}px,${e.clientY - b.top + 14}px)`; } return;
     }
     if (!isFace() || s.zoom === 1) return;
     const b = gl.getBoundingClientRect(), dx = e.clientX - drag[0], dy = e.clientY - drag[1]; if (s.follow && Math.hypot(dx, dy) < 5) return;
@@ -354,6 +423,7 @@ function mouse() {
   for (const t of ['pointerup', 'pointercancel']) gl.addEventListener(t, () => { drag = null; });
   gl.addEventListener('pointerup', (e) => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4 || st.fade < 0.5 || st.hidden) return;
+    if (s.color === 'brodmann' && !quizOn() && !s.probe.on) { const r = app.brain.meta.subs[under(e, true)], k = r && areasOf(r.short)[0]; if (k) { selectArea(k, { side: r.side, from: false }); return; } }
     const i = under(e); if (i >= 0) toggleRegion(i, { add: e.shiftKey || e.metaKey });
   });
 }
