@@ -1,0 +1,22 @@
+.DS_Store
+node_modules/
+tracts/
+__pycache__/
+# downloaded by npm install (Google's file, not ours to redistribute)
+public/models/
+# built on each Mac by npm run app; contains that Mac's paths
+*.app/
+dist/
+release/
+# scans never belong here
+*.nii
+*.nii.gz
+!sources/atlas/*.nii.gz
+*.dcm
+brains/
+# large downloads, see sources/README.md
+sources/*.fz
+sources/*.zip
+sources/directions.npy
+comparison.jpg
+*.log

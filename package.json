@@ -1,0 +1,24 @@
+{
+  "name": "cortexbio-brainmirror",
+  "version": "4.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "postinstall": "node tools/get_model.mjs",
+    "start": "node server.mjs",
+    "app": "tools/app/build.sh",
+    "site": "node tools/site.mjs",
+    "release": "node tools/site.mjs --app && tools/app/build.sh --release",
+    "trace": "python3 tools/trace.py",
+    "data": "python3 tools/build_data.py && python3 tools/build_head.py",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.5.0",
+    "three": "0.188.0"
+  }
+}

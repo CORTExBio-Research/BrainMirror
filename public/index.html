@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BrainMirror</title>
+<meta name="description" content="See an average human brain and its wiring inside your own head, live, through your webcam.">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#0a0d12">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
+<script>
+// Never leave the loading message up if the app fails to start.
+const failed = (why) => { const e = document.getElementById('status'); if (e && e.textContent.startsWith('Loading')) e.textContent = 'BrainMirror could not start: ' + why; };
+addEventListener('error', (e) => failed(e.message || 'a file did not load. Check that the server is running, then reload.'), true);
+addEventListener('unhandledrejection', (e) => failed(e.reason?.message || 'unknown error'));
+</script>
+<script type="module" src="main.js"></script>
+</head>
+<body data-mode="free">
+<main id="stage">
+  <div id="frame"><canvas id="video" hidden></canvas><canvas id="gl"></canvas><div id="labels"></div><i id="oL" class="o"></i><i id="oR" class="o"></i><i id="oT" class="o"></i><i id="oB" class="o"></i></div>
+  <div id="flash"></div>
+  <header id="top">
+    <strong class="brand"><img src="icon.png" alt="">BrainMirror</strong>
+    <div class="seg" role="group" aria-label="Mode"><button id="cam" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2.5"/><path d="m16 10.5 5-3v9l-5-3"/></svg>Camera</button><button id="free" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg>3D view</button></div>
+    <div class="tools">
+      <button id="photo" class="icon" title="Save a picture (S)" aria-label="Save a picture"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.5L9 5.5h6L16.500 8H20v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg></button>
+      <button id="record" class="icon" title="Record a video, up to 2 minutes" aria-label="Record a video" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="3.500" fill="currentColor"/></svg><span id="recTime"></span></button>
+      <button id="full" class="icon" title="Full screen (F)" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+      <button id="help" class="icon" title="Help and shortcuts (?)" aria-label="Help and shortcuts"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 16.800v.2"/></svg></button>
+      <button id="panelToggle" class="icon" title="Hide panel (P)" aria-label="Panel" aria-expanded="true" aria-controls="panel"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.500" y="4.500" width="17" height="15" rx="2.500"/><path d="M14.500 4.500v15"/></svg></button>
+    </div>
+  </header>
+  <section id="card" hidden aria-live="polite">
+    <button id="cardClose" class="icon" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    <p id="cardKicker"></p><h2 id="cardTitle"></h2><div id="cardBody"></div><div id="cardActions"></div>
+  </section>
+  <p id="status" role="status">Loading the brain…</p>
+  <div id="tip" hidden></div>
+  <div id="dock">
+    <p id="fitNote" role="status"></p>
+    <div class="group"><span>Zoom</span><button id="zoomOut" class="step" aria-label="Zoom out">−</button><input type="range" id="zoom" min="0" max="3" step="0.01" aria-label="Zoom"><button id="zoomIn" class="step" aria-label="Zoom in">+</button><output id="zoomVal">1.0×</output></div>
+    <div class="group on-cam"><span>Size</span><button id="sizeDown" class="step" aria-label="Smaller brain">−</button><input type="range" id="size" min="50" max="160" step="0.5" aria-label="Brain size"><button id="sizeUp" class="step" aria-label="Larger brain">+</button><output id="sizeVal"></output></div>
+    <div class="group on-cam"><span>Height</span><button id="heightDown" class="step" aria-label="Move brain down">−</button><input type="range" id="height" min="-80" max="80" step="0.5" aria-label="Brain height"><button id="heightUp" class="step" aria-label="Move brain up">+</button><output id="heightVal"></output></div>
+    <div class="group on-cam"><button id="align">Align to my eyes</button><button id="recenter">Recenter</button><button id="hide" aria-pressed="false">Hide brain</button><button id="fitMore">More</button></div>
+    <div class="group on-3d" role="group" aria-label="Look from"><button data-look="front">Front</button><button data-look="back">Back</button><button data-look="left">Left</button><button data-look="right">Right</button><button data-look="top">Top</button><button data-look="bottom">Bottom</button></div>
+    <div class="group on-3d"><button id="spin" aria-pressed="false">Spin</button><button id="recenter3d">Reset view</button></div>
+  </div>
+</main>
+
+<aside id="panel" aria-label="Controls">
+  <div id="tablist" role="tablist" aria-label="Controls">
+    <button role="tab" data-tab="explore" aria-controls="tab-explore" aria-selected="true">Explore</button><button role="tab" data-tab="regionsTab" aria-controls="tab-regionsTab" aria-selected="false" tabindex="-1">Regions</button><button role="tab" data-tab="locate" aria-controls="tab-locate" aria-selected="false" tabindex="-1">Locate</button><button role="tab" data-tab="layers" aria-controls="tab-layers" aria-selected="false" tabindex="-1">Layers</button><button role="tab" data-tab="sliceTab" aria-controls="tab-sliceTab" aria-selected="false" tabindex="-1">Slice</button><button role="tab" data-tab="fitTab" aria-controls="tab-fitTab" aria-selected="false" tabindex="-1">Fit</button>
+  </div>
+  <div id="tabs">
+  <div role="tabpanel" id="tab-explore">
+    <label class="row"><span>Brain</span><select id="brain"></select></label>
+    <p class="note" id="brainNote" role="status"></p>
+    <div class="pair"><button id="tourGo" class="primary">Take the tour</button><button id="quizGo">Quiz yourself</button></div>
+    <button id="reelGo" class="wide">Play the showcase</button>
+    <h2>Views</h2><div id="views" class="tiles"></div>
+    <h2>Circuits and networks</h2><div id="circuits" class="tiles"></div>
+    <h2>Nerves and pathways</h2><p class="note">Single routes through the brainstem, and the cranial nerves this data holds. The nerves have only a few fibers each.</p><div id="pathways" class="tiles"></div>
+    <h2>What damage can do</h2><p class="note">Damages one region and shows which others lose connections. A teaching simulation, never for diagnosis. It also works on any region you select.</p><div id="damage" class="tiles"></div>
+    <h2>Conditions</h2><p class="note">Areas often studied in each condition, and where brain treatments are aimed. Never for diagnosis.</p><div id="conditions" class="tiles"></div>
+    <p class="note">For learning only. These notes are general and simplified, not medical advice.</p>
+  </div>
+
+  <div role="tabpanel" id="tab-regionsTab" hidden>
+    <input type="search" id="search" placeholder="Search by name or function" aria-label="Search regions by name or function">
+    <label class="check"><input type="checkbox" id="conn">Show connections of highlighted regions</label>
+    <div id="connBox" class="box" hidden>
+      <label class="check"><input type="checkbox" id="lesion">Simulate damage (a lesion) there</label>
+      <label id="reachRow">Links to<select id="reach"><option value="all">Everything</option><option value="deep">Deep structures</option><option value="cortex">Cortex</option></select></label>
+      <label>Density<input type="range" id="density2" min="0.02" max="1" step="0.01"></label>
+      <label id="connColorRow">Fiber color<select id="connColor"><option value="group">Connected lobe</option><option value="direction">Direction</option></select></label>
+      <p class="note" id="connNote" role="status"></p><p class="note" id="countNote2"></p>
+      <div id="partners" role="group" aria-label="Connected regions"></div>
+      <p class="note" id="connFoot"></p>
+    </div>
+    <label class="check"><input type="checkbox" id="oneAtATime">Select one region at a time</label>
+    <label class="check"><input type="checkbox" id="showLabels">Label every region</label>
+    <div class="chips"><button id="clearSel">Clear highlights</button><button id="hideSel">Hide highlighted</button><button id="showAll">Show all</button></div>
+    <div id="regions"><p id="noRegions" class="note" hidden>No region matches that search.</p></div>
+    <p class="note">Hold Shift to add a region to your selection. The number beside a region opens its finer parts. An area that spans several regions is listed under each.</p>
+  </div>
+
+  <div role="tabpanel" id="tab-locate" hidden>
+    <p class="note">Three lines meet at one point inside the brain and follow your head. Move the point to see what lies there.</p>
+    <div id="mri3"></div>
+    <p class="note">Click or drag on a slice to move the point.</p>
+    <label class="check"><input type="checkbox" id="mriFlip">Show slices as doctors see them (right side on the left)</label>
+    <button id="probeGo" class="primary" aria-pressed="false">Show the marker</button>
+    <div id="probeBox" hidden>
+      <div id="probeSliders"></div>
+      <label>Density<input type="range" id="density3" min="0.02" max="1" step="0.01"></label>
+      <label>Fibers to show<select id="probeEnds"><option value="all">All at this point</option><option value="ends">Only ending here</option></select></label>
+      <p class="note" id="probeNote" role="status"></p>
+      <div class="chips"><button id="probeHome">Back to the middle</button></div>
+      <h2>Match it to your fingers</h2>
+      <ol class="note"><li>Point one finger at your forehead and one at the side of your head.</li><li>Facing the camera, line up the green dot with the front finger, using Width and Height.</li><li>Turn your head a little and line up the red dot with the side finger, using Depth.</li></ol>
+      <p class="note">You can also drag the white dot, or use the arrow keys, with <b>,</b> and <b>.</b> for depth. Picking a region moves the marker there.</p>
+      <p class="note">Where attention seems to sit is a feeling. This shows what lies at that spot in an average brain, give or take a centimeter or so, not where your attention comes from.</p>
+    </div>
+  </div>
+
+  <div role="tabpanel" id="tab-layers" hidden>
+    <section><h2>Brain</h2>
+      <label>Surface opacity<input type="range" id="surface" min="0" max="1" step="0.01"></label>
+      <label>Deep structures<input type="range" id="deep" min="0" max="1" step="0.01"></label>
+      <label>Surface color<select id="color"><option value="plain">Natural</option><option value="lobe">By lobe</option><option value="region">By region</option></select></label>
+      <label class="on-cam">Dim the camera<input type="range" id="dim" min="0" max="0.9" step="0.01"></label>
+    </section>
+    <section id="lighting"><h2>Lighting</h2>
+      <label>Style<select id="rig"></select></label>
+      <div id="rigBox">
+        <label>Light stays with<select id="lightHead"><option value="screen">The screen</option><option value="head">My head</option></select></label>
+        <div id="lightSliders"></div>
+        <p class="note" id="lightNote" role="status"></p>
+        <button id="resetLight">Reset this style</button>
+      </div>
+    </section>
+    <section><h2>Fibers</h2>
+      <label>Show<select id="set"><option value="-1">None</option><option value="0">Major bundles</option><option value="1">Whole connectome</option><option value="2">Thalamus to cortex</option></select></label>
+      <label>Density<input type="range" id="density" min="0.02" max="1" step="0.01"></label>
+      <p class="note" id="count"></p><p class="note" id="countNote" role="status"></p>
+      <label id="tractRow">Tract<select id="tract"></select></label>
+      <div id="families"></div>
+      <label id="nucleusRow">Thalamic nucleus<select id="nucleus"></select></label>
+      <label>Ending in<select id="ends"></select></label>
+      <label class="check" id="bothRow"><input type="checkbox" id="both">Both ends must be there</label>
+      <label>Color by<select id="tcolor"></select></label>
+      <label>Opacity<input type="range" id="topacity" min="0.03" max="1" step="0.01"></label>
+    </section>
+    <section><h2>Links between regions</h2>
+      <label>Show<select id="links"><option value="off">None</option><option value="fc">Functional (modeled)</option><option value="sc">Structural</option></select></label>
+      <label>How many<input type="range" id="nlinks" min="5" max="250" step="5"></label>
+      <p class="note" id="linkNote"></p>
+    </section>
+    <section><h2>Simulated activity</h2>
+      <label class="check"><input type="checkbox" id="activity">Show activity</label>
+      <label>Speed<input type="range" id="speed" min="0.1" max="3" step="0.1"></label>
+      <button id="stim">Stimulate highlighted regions</button>
+      <p class="note">Computer-generated from the template’s wiring. It does not read your brain.</p>
+    </section>
+  </div>
+
+  <div role="tabpanel" id="tab-sliceTab" hidden>
+    <p class="note">Cut the brain open to see the MRI inside.</p>
+    <div id="slices" class="chips"></div>
+    <div id="cuts"></div>
+    <label class="check"><input type="checkbox" id="mri" checked>Show MRI on the cut</label>
+    <button id="resetCuts">Remove all cuts</button>
+    <p class="note" id="sliceNote">Positions are in MNI millimeters: x runs left to right, y back to front, z bottom to top.</p>
+  </div>
+
+  <div role="tabpanel" id="tab-fitTab" hidden>
+    <p class="note">These adjust how the brain sits in your head. Size and height are under the camera picture. Your settings are saved.</p>
+    <div id="fit"></div>
+    <label class="check"><input type="checkbox" id="follow" checked>Keep my head centered when zoomed</label>
+    <label class="check"><input type="checkbox" id="eyes">Show eyes</label>
+    <label class="check"><input type="checkbox" id="outline">Show scalp outline</label>
+    <button id="resetFit">Reset size and position</button>
+    <p class="note">If the brain looks right from the front but too short or long when you turn, change <b>Length only</b>. If it jitters, raise <b>Steadiness</b>.</p>
+  </div>
+  </div>
+  <footer>
+    <div id="directionKey" class="key"><span style="--c:#ff6b6b">Left–right</span><span style="--c:#5fe08a">Front–back</span><span style="--c:#6b8cff">Up–down</span></div>
+    <div id="lobeKey" class="key" hidden></div>
+    <p id="source">Average brain from open data (ICBM 152 MRI, Human Connectome Project), not your own scan. Not for medical use. Video stays on this computer.</p>
+  </footer>
+</aside>
+
+<dialog id="welcome" aria-labelledby="wTitle">
+  <img src="icon.png" alt="">
+  <h1 id="wTitle">See a brain inside your head</h1>
+  <p>BrainMirror places an average human brain and its wiring over your camera picture, and moves it with you. It isn’t a scan of your own brain.</p>
+  <div class="stackbtns"><button id="wCam" class="primary">Use my camera</button><button id="wTour">Take a short tour</button><button id="w3d">Explore in 3D</button></div>
+  <p class="note">Your video is processed on this computer and never sent anywhere.</p>
+</dialog>
+<dialog id="addScan" aria-labelledby="aTitle">
+  <form method="dialog"><button class="icon" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+  <h1 id="aTitle">Add a scan</h1>
+  <p>Use a <b>3D T1 MRI</b> of the whole head, about 1 mm in every direction, with the <b>face left in</b>. It can be a DICOM folder or a NIfTI file (.nii or .nii.gz).</p>
+  <p>This needs the full BrainMirror project from GitHub, a Mac, and the free tools listed in its README. In that folder, double-click <b>import-scan.command</b>, choose the scan and give it a name. It takes about 2 minutes. Then quit and reopen BrainMirror and pick it from this menu.</p>
+  <p class="note">The scan is processed on this computer with networking blocked. Names, dates and IDs in it are not kept. For viewing only, not for diagnosis.</p>
+</dialog>
+<dialog id="helpBox" aria-labelledby="hTitle">
+  <form method="dialog"><button class="icon" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+  <h1 id="hTitle">Help and shortcuts</h1>
+  <p><b>Click</b> any part of the brain to learn about it. <b>Drag</b> to turn it in 3D, and <b>scroll or pinch</b> to zoom.</p>
+  <p>Fibers are estimated from MRI scans, not photographed. The method can <a href="https://doi.org/10.1038/s41467-017-01285-x" target="_blank" rel="noreferrer">miss real links and invent false ones</a>.</p>
+  <p>Letters at the edges show direction: <b>L</b>eft and <b>R</b>ight, <b>A</b>nterior (front) and <b>P</b>osterior (back), <b>S</b>uperior (up) and <b>I</b>nferior (down). The camera picture is mirrored, so your left is on the left.</p>
+  <dl><dt>S</dt><dd>Save a picture</dd><dt>F</dt><dd>Full screen</dd><dt>P</dt><dd>Hide or show the panel</dd><dt>B</dt><dd>Hide or show the brain</dd><dt>X</dt><dd>Locate marker</dd><dt>C</dt><dd>Region connections</dd><dt>L</dt><dd>Simulate damage</dd><dt>R</dt><dd>Recenter, or reset the 3D view</dd><dt>E</dt><dd>Align to your eyes</dd><dt>[ ]</dt><dd>Brain size</dd><dt>↑ ↓</dt><dd>Brain height (camera)</dd><dt>+ − 0</dt><dd>Zoom in, out, reset</dd><dt>1–4 H</dt><dd>Quiz: answer, hint</dd><dt>← →</dt><dd>Showcase: back, next</dd><dt>Esc</dt><dd>Close the card, or stop the showcase</dd></dl>
+</dialog>
+</body>
+</html>

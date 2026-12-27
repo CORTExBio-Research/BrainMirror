@@ -1,0 +1,179 @@
+V1	Primary visual cortex
+MST	Medial superior temporal area
+V6	Sixth visual area
+V2	Second visual area
+V3	Third visual area
+V4	Fourth visual area
+V8	Eighth visual area
+4	Primary motor cortex
+3b	Primary sensory cortex
+FEF	Frontal Eye fields
+PEF	Premotor Eye field
+55b	Area 55b
+V3A	Area V3A
+RSC	Retrosplenial complex
+POS2	Parieto-occipital sulcus area 2
+V7	Seventh visual area
+IPS1	Intraparietal sulcus area 1
+FFC	Fusiform face complex
+V3B	Area V3B
+LO1	Area lateral occipital 1
+LO2	Area lateral occipital 2
+PIT	Posterior inferotemporal complex
+MT	Middle temporal area
+A1	Primary auditory cortex
+PSL	Perisylvian language area
+SFL	Superior frontal language area
+PCV	Precuneus visual area
+STV	Superior temporal visual area
+7Pm	Medial area 7P
+7m	Area 7m
+POS1	Parieto-occipital sulcus area 1
+23d	Area 23d
+v23ab	Area ventral 23 a+b
+d23ab	Area dorsal 23 a+b
+31pv	Area 31p ventral
+5m	Area 5m
+5mv	Area 5m ventral
+23c	Area 23c
+5L	Area 5L
+24dd	Dorsal area 24d
+24dv	Ventral area 24d
+7AL	Lateral area 7A
+SCEF	Supplementary and cingulate Eye field
+6ma	Area 6m anterior
+7Am	Medial area 7A
+7PL	Lateral area 7P
+7PC	Area 7PC
+LIPv	Area lateral intraparietal ventral
+VIP	Ventral intraparietal complex
+MIP	Medial intraparietal area
+1	Area 1
+2	Area 2
+3a	Area 3a
+6d	Dorsal area 6
+6mp	Area 6mp
+6v	Ventral area 6
+p24pr	Area posterior 24 prime
+33pr	Area 33 prime
+a24pr	Anterior 24 prime
+p32pr	Area p32 prime
+a24	Area a24
+d32	Area dorsal 32
+8BM	Area 8BM
+p32	Area p32
+10r	Area 10r
+47m	Area 47m
+8Av	Area 8Av
+8Ad	Area 8Ad
+9m	Area 9 middle
+8BL	Area 8B lateral
+9p	Area 9 posterior
+10d	Area 10d
+8C	Area 8C
+44	Area 44
+45	Area 45
+47l	Area 47l (47 lateral)
+a47r	Area anterior 47r
+6r	Rostral area 6
+IFJa	Area IFJa
+IFJp	Area IFJp
+IFSp	Area IFSp
+IFSa	Area IFSa
+p9-46v	Area posterior 9-46v
+46	Area 46
+a9-46v	Area anterior 9-46v
+9-46d	Area 9-46d
+9a	Area 9 anterior
+10v	Area 10v
+a10p	Area anterior 10p
+10pp	Polar 10p
+11l	Area 11l
+13l	Area 13l
+OFC	Orbital frontal complex
+47s	Area 47s
+LIPd	Area lateral intraparietal dorsal
+6a	Area 6 anterior
+i6-8	Inferior 6-8 transitional area
+s6-8	Superior 6-8 transitional area
+43	Area 43
+OP4	Area OP4-PV
+OP1	Area OP1-SII
+OP2-3	Area OP2-3-VS
+52	Area 52
+RI	Retroinsular cortex
+PFcm	Area PFcm
+PoI2	Posterior insular area 2
+TA2	Area TA2
+FOP4	Frontal opercular area 4
+MI	Middle insular area
+Pir	Piriform cortex
+AVI	Anterior ventral insular area
+AAIC	Anterior agranular insula complex
+FOP1	Frontal opercular area 1
+FOP3	Frontal opercular area 3
+FOP2	Frontal opercular area 2
+PFt	Area PFt
+AIP	Anterior intraparietal area
+EC	Entorhinal cortex
+PreS	Presubiculum
+ProS	Prostriate area
+PeEc	Perirhinal ectorhinal cortex
+STGa	Area STGa
+PBelt	Parabelt complex
+A5	Auditory 5 complex
+PHA1	Parahippocampal area 1
+PHA3	Parahippocampal area 3
+STSda	Area STSd anterior
+STSdp	Area STSd posterior
+STSvp	Area STSv posterior
+TGd	Area TG dorsal
+TE1a	Area TE1 anterior
+TE1p	Area TE1 posterior
+TE2a	Area TE2 anterior
+TF	Area TF
+TE2p	Area TE2 posterior
+PHT	Area PHT
+PH	Area PH
+TPOJ1	Area temporoparietooccipital junction 1
+TPOJ2	Area temporoparietooccipital junction 2
+TPOJ3	Area temporoparietooccipital junction 3
+DVT	Dorsal transitional visual area
+PGp	Area PGp
+IP2	Area intraparietal 2
+IP1	Area intraparietal 1
+IP0	Area intraparietal 0
+PFop	Area PF opercular
+PF	Area PF complex
+PFm	Area PFm complex
+PGi	Area PGi
+PGs	Area PGs
+V6A	Area V6A
+VMV1	Ventromedial visual area 1
+VMV3	Ventromedial visual area 3
+PHA2	Parahippocampal area 2
+V4t	Area V4t
+FST	Area FST
+V3CD	Area V3CD
+LO3	Area lateral occipital 3
+VMV2	Ventromedial visual area 2
+31pd	Area 31pd
+31a	Area 31a
+VVC	Ventral visual complex
+25	Area 25
+s32	Area s32
+pOFC	Posterior OFC complex
+PoI1	Area posterior insular 1
+Ig	Insular granular complex
+FOP5	Area frontal opercular 5
+p10p	Area posterior 10p
+p47r	Area posterior 47r
+TGv	Area TG ventral
+MBelt	Medial belt complex
+LBelt	Lateral belt complex
+A4	Auditory 4 complex
+STSva	Area STSv anterior
+TE1m	Area TE1 middle
+PI	Para-insular area
+a32pr	Area anterior 32 prime
+p24	Area posterior 24
