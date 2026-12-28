@@ -4,7 +4,7 @@ import WebKit
 
 let info = Bundle.main.infoDictionary ?? [:]
 let fm = FileManager.default
-let env = ProcessInfo.processInfo.environment // BM_PORT and BM_SUPPORT are for tests
+let env = ProcessInfo.processInfo.environment // BM_PORT, BM_SUPPORT and BM_UPDATE are for tests
 let port = Int(env["BM_PORT"] ?? "") ?? 5188 // its own port, so it never collides with start.command (5178); fixed, because saved settings belong to the address
 
 let support = env["BM_SUPPORT"].map { URL(fileURLWithPath: $0) } ?? fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("BrainMirror")
@@ -17,9 +17,10 @@ func mounts() -> [(String, URL)]? {
     return [("/vendor/three/", d.appendingPathComponent("node_modules/three")), ("/vendor/vision/", d.appendingPathComponent("node_modules/@mediapipe/tasks-vision")), ("/", d.appendingPathComponent("public"))]
 }
 
-final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate {
+final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate {
     var window: NSWindow!, web: WKWebView!, server: LocalServer?
     let base = "http://localhost:\(port)"
+    let updater = Updater(installed: info["CFBundleShortVersionString"] as? String ?? "0", source: env["BM_UPDATE"].flatMap { URL(string: $0) } ?? Updater.api)
 
     func applicationDidFinishLaunching(_: Notification) {
         buildMenu()
@@ -35,6 +36,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         window.center(); window.setFrameAutosaveName("main"); window.makeKeyAndOrderFront(nil); window.makeFirstResponder(web)
         NSApp.activate(ignoringOtherApps: true)
         ready { if $0 { self.load() } else { self.startServer() } }
+        updater.check(asked: false, in: window) // does nothing unless automatic checks are on and one is due
     }
 
     // Is BrainMirror (and not some other program) answering on our port?
@@ -94,6 +96,9 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { true }
 
     @objc func reload() { web.reload() }
+    @objc func checkUpdates() { updater.check(asked: true, in: window) }
+    @objc func toggleAutomatic() { updater.automatic.toggle(); updater.check(asked: false, in: window) }
+    func validateMenuItem(_ i: NSMenuItem) -> Bool { if i.action == #selector(toggleAutomatic) { i.state = updater.automatic ? .on : .off }; return true }
 
     func buildMenu() {
         let bar = NSMenu()
@@ -102,7 +107,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
             for (n, s, k) in items { m.addItem(n == "-" ? .separator() : NSMenuItem(title: n, action: s, keyEquivalent: k)) }
             return m
         }
-        _ = menu("BrainMirror", [("About BrainMirror", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""), ("-", nil, ""), ("Hide BrainMirror", #selector(NSApplication.hide(_:)), "h"), ("-", nil, ""), ("Quit BrainMirror", #selector(NSApplication.terminate(_:)), "q")])
+        _ = menu("BrainMirror", [("About BrainMirror", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""), ("Check for Updates…", #selector(checkUpdates), ""), ("Check for Updates Automatically", #selector(toggleAutomatic), ""), ("-", nil, ""), ("Hide BrainMirror", #selector(NSApplication.hide(_:)), "h"), ("-", nil, ""), ("Quit BrainMirror", #selector(NSApplication.terminate(_:)), "q")])
         _ = menu("Edit", [("Cut", #selector(NSText.cut(_:)), "x"), ("Copy", #selector(NSText.copy(_:)), "c"), ("Paste", #selector(NSText.paste(_:)), "v"), ("Select All", #selector(NSText.selectAll(_:)), "a")])
         let v = menu("View", [("Reload", #selector(reload), "r"), ("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f")])
         v.items[1].keyEquivalentModifierMask = [.command, .control]

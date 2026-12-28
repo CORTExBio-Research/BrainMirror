@@ -25,13 +25,16 @@ template. Activity and functional links are computer-generated.
 
 ## Get it
 ### Mac (macOS 13 or later, Apple silicon or Intel)
-1. Download `BrainMirror-4.1.0-mac.zip` from **Releases** and open it.
+1. Download `BrainMirror-4.2.0-mac.zip` from **Releases** and open it.
 2. Drag **BrainMirror** to your Applications folder and open it.
 3. macOS will say it cannot check the app, because it is not signed with a paid Apple developer account. Open System Settings >
    Privacy & Security, scroll down and select **Open Anyway**. You only do this once.
 4. Select **Use my camera** and allow access. The first time, the app downloads Google's face model (3.8 MB).
 
 Nothing else to install. After that it works offline.
+
+**Updating:** choose **BrainMirror > Check for Updates…**. If there is a newer version, **Download** opens its release page; quit BrainMirror and
+replace the old app with the new one. Versions 4.0.0 and 4.1.0 do not have this, so check **Releases** yourself.
 
 ### Windows, Linux, or from the source code
 1. Install the LTS version of [Node.js](https://nodejs.org).
@@ -46,13 +49,15 @@ by hand. Importing an MRI works on a Mac only.
 
 ## Privacy
 Video is processed on your computer and never saved or sent. The local server only answers this computer, and the page is blocked from
-contacting any other host. The only download the app makes is the face model. "Read more" links open in your browser when you click them.
+contacting any other host. The page's only download is the face model. The Mac app
+can ask GitHub whether a newer version exists, but only when you choose **BrainMirror > Check for Updates…** or turn on automatic checks
+(off at first, at most once a day). That sends no video or personal data, though GitHub sees your internet address, as any website does. "Read more" links open in your browser when you click them.
 
 ## Building
 - `npm run app` builds a Mac app that reads the page from this folder, for development. Needs Apple's command line tools (`xcode-select --install`).
 - `npm run release` builds the self-contained Mac app as a zip in `release/`. See `tools/app/build.sh` for signing it with an Apple developer account.
 - `npm run site` builds `dist/`, which can be put on any https website, such as GitHub Pages. On a website, the browser gets the face model from Google.
-- `npm test` checks that the notes, quiz, references and data fit together.
+- `npm test` checks that the notes, quiz, references and data fit together. On a Mac it also tests the update check (`test/update/`).
 
 ## Files
 - `public/` the page: `main.js` starts it; `stage.js` cameras, zoom and frame loop; `brain.js` 3D drawing; `look.js` what is shown;
@@ -67,7 +72,7 @@ contacting any other host. The only download the app makes is the face model. "R
 - `server.mjs` small local server; `start.command`, `start.bat`, `start.sh` set up and start it
 - `tools/get_model.mjs` downloads the face model; `tools/site.mjs` builds `dist/`; `tools/build_data.py` and `build_head.py` rebuild `public/data`;
   `tools/hindbrain.py` brainstem, cerebellum, locus coeruleus and vagus shapes; `tools/trace.py` traces the fibers; `tools/template.py` reads the fiber template and tract atlas
-- `tools/app/` the Mac app: window (`main.swift`), built-in server (`server.swift`), icon and build script. With `npm run app`, page changes only need View > Reload.
+- `tools/app/` the Mac app: window (`main.swift`), built-in server (`server.swift`), update check (`update.swift`), icon and build script. With `npm run app`, page changes only need View > Reload.
 - `docs/` pictures for this page; `.github/workflows/test.yml` runs the tests on Mac, Windows and Linux; `test/` the tests
 
 `http://localhost:5178/?still=/test/astronaut.png` runs tracking on a test photo instead of the camera.

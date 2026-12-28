@@ -14,7 +14,7 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$tmp/AppIcon.iconset" -o "$new/Contents/Resources/AppIcon.icns"
 archs=("$(uname -m)"); [[ -n $release ]] && archs=(arm64 x86_64)
-for a in $archs; do swiftc -O -target "$a-apple-macos13.0" "$here/main.swift" "$here/server.swift" -o "$tmp/bm-$a" & done; wait
+for a in $archs; do swiftc -O -target "$a-apple-macos13.0" "$here/main.swift" "$here/server.swift" "$here/update.swift" -o "$tmp/bm-$a" & done; wait
 lipo -create "$tmp"/bm-* -output "$new/Contents/MacOS/BrainMirror"
 if [[ -n $release ]]; then cp -R "$root/dist" "$new/Contents/Resources/site"; where=""; else where="<key>BMFolder</key><string>$root</string>"; fi
 cat > "$new/Contents/Info.plist" <<P
