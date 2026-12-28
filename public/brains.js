@@ -13,6 +13,7 @@ export async function buildBrainMenu(lost) {
   if (lost) { remember('brain', ''); $('brainNote').textContent = lost; }
   if (!p) return;
   document.body.dataset.person = '1';
+  $('welcomeText').textContent = 'BrainMirror places the brain from this scan over your camera picture, and moves it with you. The fibers are the average brain’s, bent to fit.';
   $('brainNote').textContent = `Brain shape, scalp and MRI are from this scan: ${p.width} mm wide, ${p.length} mm long, about ${p.volume} ml. Region borders, deep structures and fibers are the average template’s, bent to fit. They are not this person’s own wiring.`
     + (p.eyesFound ? '' : ' The eyes could not be found in the scan, so its size over the camera is a rough guess.');
   $('source').textContent = 'Brain shape from an imported T1 MRI. Fibers and region borders from an average brain (Human Connectome Project). Not for medical use. Video and scans stay on this computer.';

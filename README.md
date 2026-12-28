@@ -14,6 +14,7 @@ the camera off and explore the brain in 3D.
 - **Learn:** a guided tour, a six-topic quiz with animated answers, and notes with further reading on every region
 - **Explore:** 13 views, 10 circuits, 78 regions with their connections, and 390 finer parts such as the mediodorsal thalamus
 - **Brodmann areas:** a numbered map of 39 areas, approximately matched; search "BA 44" to see its shape and fibers
+- **Your own MRI:** with a 3D T1 scan and a Mac, see your own brain's shape and folds ([guide](docs/your-own-scan.md))
 - **Larger structures:** 18, such as the dlPFC, Broca's area and the visual cortex. Each opens into its Brodmann areas, and those into finer areas
 - **Conditions:** the areas often studied in 12 conditions, from depression to Parkinson's disease, and where brain treatments are aimed
 - **Locate:** a 3D marker with three linked MRI slices that says what lies at any point
@@ -25,7 +26,7 @@ template. Activity and functional links are computer-generated.
 
 ## Get it
 ### Mac (macOS 13 or later, Apple silicon or Intel)
-1. Download `BrainMirror-4.2.0-mac.zip` from **Releases** and open it.
+1. Download `BrainMirror-4.3.0-mac.zip` from **Releases** and open it.
 2. Drag **BrainMirror** to your Applications folder and open it.
 3. macOS will say it cannot check the app, because it is not signed with a paid Apple developer account. Open System Settings >
    Privacy & Security, scroll down and select **Open Anyway**. You only do this once.
@@ -73,7 +74,7 @@ can ask GitHub whether a newer version exists, but only when you choose **BrainM
 - `tools/get_model.mjs` downloads the face model; `tools/site.mjs` builds `dist/`; `tools/build_data.py` and `build_head.py` rebuild `public/data`;
   `tools/hindbrain.py` brainstem, cerebellum, locus coeruleus and vagus shapes; `tools/trace.py` traces the fibers; `tools/template.py` reads the fiber template and tract atlas
 - `tools/app/` the Mac app: window (`main.swift`), built-in server (`server.swift`), update check (`update.swift`), icon and build script. With `npm run app`, page changes only need View > Reload.
-- `docs/` pictures for this page; `.github/workflows/test.yml` runs the tests on Mac, Windows and Linux; `test/` the tests
+- `docs/your-own-scan.md` how to use your own MRI; the rest of `docs/` is pictures for this page; `.github/workflows/test.yml` runs the tests on Mac, Windows and Linux; `test/` the tests
 
 `http://localhost:5178/?still=/test/astronaut.png` runs tracking on a test photo instead of the camera.
 
@@ -98,12 +99,13 @@ left out. The counts reflect this tracing method, not real wiring. One small cor
 it is tiny and has no known major direct pathway to the cortex.
 
 ### Using your own MRI (optional)
-Double-click `import-scan.command`, or run `python3 tools/import_t1.py SCAN --name "My brain"`. SCAN is a DICOM folder or a NIfTI file.
-Then reopen the app and choose the brain under **Explore > Brain**.
+**[Step-by-step guide](docs/your-own-scan.md)**, from getting your DICOM files to seeing your own brain. In short: run `import-scan.command`, or
+`python3 tools/import_t1.py SCAN --name "My brain"`, where SCAN is a DICOM folder or a NIfTI file. Then reopen the app and choose the brain under
+**Explore > Brain**.
 
-- **Scan:** a 3D T1 of the whole head, about 1 mm in every direction, face left in. Thick-slice, partial and unoriented scans are refused.
-- **Needs:** [DSI Studio](https://dsi-studio.labsolver.org) in Applications (its own license allows non-commercial use), and Python 3 with nibabel, numpy, scipy, scikit-image and torch.
-  DICOM folders also need [MRtrix](https://www.mrtrix.org), which reads uncompressed files only; convert others with dcm2niix first.
+- **Scan:** a 3D T1 of the whole head, about 1 mm in every direction, face left in. Thick-slice, partial and unoriented scans are refused. Diffusion (DTI) scans are not used.
+- **Needs:** a Mac; [DSI Studio 2024.06.12](https://github.com/frankyeh/DSI-Studio/releases/tag/2024.06.12) in Applications (versions from 2026.7 lack a file it uses; it has its own license,
+  free for academic users); and Python 3 with nibabel, numpy, scipy, scikit-image, torch and, for DICOM, dcm2niix.
 - **Privacy:** the whole import runs in a sandbox without networking. The result is saved in
   `~/Library/Application Support/BrainMirror/brains`, outside this folder. The original scan is not copied, and names, dates and IDs
   are not kept, but the saved scalp surface shows the outline of the face. To remove a brain, delete its folder there.

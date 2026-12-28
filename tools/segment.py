@@ -28,7 +28,7 @@ def segment(vol):
         for level in range(5):
             x = conv(conv(x))
             if level < 4:
-                skip.append(x); x = F.max_pool3d(x, 2)
+                skip.append(x); n, c, d, h, w3 = x.shape; x = x.reshape(n, c, d // 2, 2, h // 2, 2, w3 // 2, 2).amax((3, 5, 7))  # 2 x 2 x 2 maximum; older torch lacks max_pool3d on Apple graphics
         for level in range(3, -1, -1):
             x = conv(torch.cat([skip[level], conv(F.interpolate(x, scale_factor=2, mode="nearest"))], 1))
         k, b = next(w), next(w)

@@ -74,7 +74,7 @@ final class App: NSObject, NSApplicationDelegate, NSMenuItemValidation, WKUIDele
     func webView(_: WKWebView, decidePolicyFor n: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         if n.shouldPerformDownload { return decisionHandler(.download) }
         // "Read more" links open in the normal browser, and only when someone clicks one.
-        if n.navigationType == .linkActivated, let u = n.request.url, u.scheme == "https", ["doi.org", "www.ncbi.nlm.nih.gov"].contains(u.host ?? "") { NSWorkspace.shared.open(u); return decisionHandler(.cancel) }
+        if n.navigationType == .linkActivated, let u = n.request.url, u.scheme == "https", ["doi.org", "www.ncbi.nlm.nih.gov"].contains(u.host ?? "") || (u.host == "github.com" && u.path.hasPrefix("/CORTExBio-Research/BrainMirror/")) { NSWorkspace.shared.open(u); return decisionHandler(.cancel) }
         decisionHandler(n.request.url?.host == "localhost" ? .allow : .cancel)
     }
     // Saved pictures and videos: ask where to put them.

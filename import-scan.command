@@ -6,8 +6,8 @@ if [[ $kind == "DICOM folder" ]]; then scan=$(osascript -e 'POSIX path of (choos
 else scan=$(osascript -e 'POSIX path of (choose file with prompt "Choose the .nii or .nii.gz file")' 2>/dev/null) || exit 0; fi
 name=$(osascript -e 'text returned of (display dialog "Name to show in BrainMirror:" default answer "My brain" with title "BrainMirror")' 2>/dev/null) || exit 0
 py=""
-for p in "$PYTHON" python3 "$HOME/miniforge3/envs/cortexbio/bin/python3" "$HOME/miniforge3/bin/python3"; do
+for p in "$PYTHON" "$PWD/.venv/bin/python3" python3 "$HOME/miniforge3/envs/cortexbio/bin/python3" "$HOME/miniforge3/bin/python3"; do
   [[ -n $p ]] && "$p" -c 'import nibabel, numpy, scipy, skimage, torch' 2>/dev/null && { py=$p; break; }
 done
-if [[ -z $py ]]; then echo "This needs Python 3 with: nibabel numpy scipy scikit-image torch"; echo "Install them with: python3 -m pip install nibabel numpy scipy scikit-image torch"; exit 1; fi
+if [[ -z $py ]]; then echo "Some free Python packages are missing. Step 3 of docs/your-own-scan.md installs them."; exit 1; fi
 "$py" tools/import_t1.py "$scan" --name "$name"

@@ -175,7 +175,7 @@ addEventListener('unhandledrejection', (e) => failed(e.reason?.message || 'unkno
 <dialog id="welcome" aria-labelledby="wTitle">
   <img src="icon.png" alt="">
   <h1 id="wTitle">See a brain inside your head</h1>
-  <p>BrainMirror places an average human brain and its wiring over your camera picture, and moves it with you. It isn’t a scan of your own brain.</p>
+  <p id="welcomeText">BrainMirror places an average human brain and its wiring over your camera picture, and moves it with you. It isn’t a scan of your own brain.</p>
   <div class="stackbtns"><button id="wCam" class="primary">Use my camera</button><button id="wTour">Take a short tour</button><button id="w3d">Explore in 3D</button></div>
   <p class="note">Your video is processed on this computer and never sent anywhere.</p>
 </dialog>
@@ -183,7 +183,8 @@ addEventListener('unhandledrejection', (e) => failed(e.reason?.message || 'unkno
   <form method="dialog"><button class="icon" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
   <h1 id="aTitle">Add a scan</h1>
   <p>Use a <b>3D T1 MRI</b> of the whole head, about 1 mm in every direction, with the <b>face left in</b>. It can be a DICOM folder or a NIfTI file (.nii or .nii.gz).</p>
-  <p>This needs the full BrainMirror project from GitHub, a Mac, and the free tools listed in its README. In that folder, double-click <b>import-scan.command</b>, choose the scan and give it a name. It takes about 2 minutes. Then quit and reopen BrainMirror and pick it from this menu.</p>
+  <p>You need a Mac, the BrainMirror project folder from GitHub and two free tools. The <a href="https://github.com/CORTExBio-Research/BrainMirror/blob/main/docs/your-own-scan.md" target="_blank" rel="noopener">step-by-step guide</a> covers it all. Then quit and reopen BrainMirror and pick your scan from this menu.</p>
+  <p>You will see your own brain’s shape, folds and MRI. The fibers and region borders stay the average brain’s, bent to fit, so they are not your own wiring.</p>
   <p class="note">The scan is processed on this computer with networking blocked. Names, dates and IDs in it are not kept. For viewing only, not for diagnosis.</p>
 </dialog>
 <dialog id="helpBox" aria-labelledby="hTitle">

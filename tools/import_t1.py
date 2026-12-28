@@ -35,9 +35,52 @@ def step(t):
 
 
 # ---- reading the scan
+def t1_score(name, images):
+    d = name.lower()
+    return (any(k in d for k in ("t1", "mprage", "bravo", "spgr", "tfe", "tfl")) - 2 * any(k in d for k in ("post", "gad", "+c", "mpr_", "reformat", "loc")), images)
+
+
+def choose(rows, series):
+    """rows: (series number, description, images). Names no person: only series descriptions are shown."""
+    print("Series in this folder:"); [print(f"  {a}: {c} ({b} images)") for a, c, b in rows]
+    best = max(rows, key=lambda x: t1_score(x[1], x[2])) if series is None else next((x for x in rows if x[0] == series), None)
+    if best is None or (series is None and (t1_score(best[1], best[2])[0] < 1 or best[2] < 80)):
+        stop("no 3D T1 series was recognized. If one of these is right, run tools/import_t1.py again with --series NUMBER (see docs/your-own-scan.md).")
+    print(f"Using series {best[0]}: {best[1]}"); return best
+
+
+def dcm2niix():
+    beside = Path(sys.executable).parent / "dcm2niix"  # where pip puts it
+    return str(beside) if beside.exists() else shutil.which("dcm2niix")
+
+
+def with_dcm2niix(folder, tmp, series):
+    out = tmp / "nii"; out.mkdir()
+    # -ba n keeps the person's ID in the side files, only to notice two people in one folder. They sit in the private temporary folder and are deleted.
+    r = subprocess.run([dcm2niix(), "-z", "y", "-b", "y", "-ba", "n", "-f", "s%s", "-o", str(out), str(folder)], capture_output=True, text=True, errors="replace")
+    rows, files, people, visits = [], {}, set(), set()
+    for j in sorted(out.glob("*.json")):
+        m = json.loads(j.read_text(errors="replace")); f = j.with_suffix(".nii.gz")
+        people.add((m.get("PatientID"), m.get("PatientName"))); visits.add(m.get("StudyInstanceUID"))
+        if not f.exists() or len(nib.load(f).shape) != 3:
+            continue
+        k = int(m.get("SeriesNumber", 0))
+        while k in files:
+            k += 10000  # one series saved as several pictures
+        files[k] = f
+        rows.append((k, str(m.get("SeriesDescription") or m.get("ProtocolName") or "no description"), nib.load(f).shape[2]))
+    if len(people) > 1 or len(visits) > 1:
+        stop("this folder holds more than one person or visit. Choose the folder of a single visit.")
+    if not rows:
+        stop("no MRI pictures could be read from this folder. Choose the folder that holds the DICOM files, and see docs/your-own-scan.md.")
+    return files[choose(rows, series)[0]]
+
+
 def from_dicom(folder, tmp, series):
+    if dcm2niix():
+        return with_dcm2niix(folder, tmp, series)
     if not shutil.which("mrconvert"):
-        stop("DICOM folders need MRtrix (mrtrix.org). Install it, or convert the scan to NIfTI first (for example with dcm2niix).")
+        stop("DICOM folders need dcm2niix. Install it with: python3 -m pip install dcm2niix")
     # Quiet on purpose: DICOM headers hold the person's name. Only series descriptions are read from the listing.
     r = subprocess.run(["mrinfo", str(folder), "-size"], input="q\n", capture_output=True, text=True, errors="replace")
     text = r.stdout + r.stderr
@@ -46,14 +89,7 @@ def from_dicom(folder, tmp, series):
     rows = [(int(a), int(b), c.strip()) for a, b, c in re.findall(r"^\s*(\d+) -\s+(\d+) \w+ images? \S+ (.*?) \(", text, re.M)]
     pick = ""
     if rows:
-        def score(row):
-            d = row[2].lower()
-            return (any(k in d for k in ("t1", "mprage", "bravo", "spgr", "tfe", "tfl")) - 2 * any(k in d for k in ("post", "gad", "+c", "mpr_", "reformat", "loc")), row[1])
-        print("Series in this folder:"); [print(f"  {a}: {c} ({b} images)") for a, b, c in rows]
-        best = max(rows, key=score) if series is None else next((x for x in rows if x[0] == series), None)
-        if best is None or (series is None and (score(best)[0] < 1 or best[1] < 80)):
-            stop("no 3D T1 series was recognized. If one of these is right, add --series NUMBER.")
-        print(f"Using series {best[0]}: {best[2]}"); pick = f"{best[0]}\n"
+        pick = f"{choose([(a, c, b) for a, b, c in rows], series)[0]}\n"
     out = tmp / "scan.nii.gz"
     r = subprocess.run(["mrconvert", str(folder), str(out), "-force", "-quiet"], input=pick, capture_output=True, text=True, errors="replace")
     if r.returncode or not out.exists():
@@ -116,8 +152,14 @@ def match(v, aff, tmp):
     t = t[::2, ::2, ::2]; ta = ta @ np.diag([2, 2, 2, 1])
     nib.save(lps(t, ta), tmp / "t.nii.gz")
     out = tmp / "warped"; out.mkdir()
-    r = subprocess.run([str(DSI / "dsi_studio"), "--action=reg", f"--source={tmp}/s.nii.gz", f"--to={tmp}/t.nii.gz", f"--output={out}",
-                        f"--s2t={tmp}/s.nii.gz,{tmp}/x.nii.gz,{tmp}/y.nii.gz,{tmp}/z.nii.gz"], capture_output=True, text=True, errors="replace")
+    dsi = str(DSI / "dsi_studio"); go = lambda *o: subprocess.run([dsi, "--action=reg", *o], capture_output=True, text=True, errors="replace")
+    every = ",".join(f"{tmp}/{c}.nii.gz" for c in "sxyz"); pair = (f"--source={tmp}/s.nii.gz", f"--to={tmp}/t.nii.gz")
+    if b"\0s2t\0" in Path(dsi).read_bytes():  # 2026 versions bend the other pictures in the same run
+        r = go(*pair, f"--output={out}", f"--s2t={every}")
+    else:  # 2024 and 2025 versions: save the match, then apply it
+        r = go(*pair, f"--output={tmp}/first.nii.gz", f"--output_mapping={tmp}/match.mz")
+        if (tmp / "match.mz").exists():
+            r = go(f"--mapping={tmp}/match.mz", f"--source={every}", f"--output={out}")
     files = {c: next(iter(out.glob(f"{c}.nii.gz*")), None) for c in "sxyz"}
     if None in files.values():
         print(r.stdout[-1500:]); stop("DSI Studio could not match the scan to the template.")
@@ -193,7 +235,10 @@ def main():
     if not a.scan.exists():
         stop("that file or folder does not exist.")
     if not (DSI / "dsi_studio").exists():
-        stop("this needs DSI Studio in the Applications folder (dsi-studio.labsolver.org).")
+        stop("this needs DSI Studio in the Applications folder. See docs/your-own-scan.md for the version to install.")
+    if not (DSI / "network/human.t1w.seg5.net.gz").exists():
+        stop("this version of DSI Studio lacks a file the import needs (human.t1w.seg5). Versions from 2026.7 leave it out. See docs/your-own-scan.md for the version to install.")
+    np.seterr(divide="ignore", over="ignore", invalid="ignore")  # some numpy versions give false alarms on Apple silicon; the results are checked below
     slug = re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", a.name).encode("ascii", "ignore").decode().lower()).strip("-")[:40] or "brain"
     dest = STORE / slug
     if dest.exists() and not a.replace:
