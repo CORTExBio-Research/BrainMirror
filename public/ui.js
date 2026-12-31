@@ -230,6 +230,7 @@ function wider(r, side) {
   return id ? [act(`Back to ${t.short || t.name}`, () => selectGroup({ id }, { side }))] : [];
 }
 export function drawCard() {
+  if (isFace() && st.hidden) { $('card').hidden = true; return; }
   const { brain } = app, card = $('card'), only = brain.selected.size === 1 ? [...brain.selected][0] : -1;
   const fill = (color, kicker, heading, parts, actions = []) => {
     card.hidden = false; card.style.setProperty('--c', color); $('cardKicker').textContent = kicker; $('cardTitle').textContent = heading;
@@ -343,7 +344,7 @@ export function buildControls() {
     e.addEventListener('dblclick', () => { s.fit[key] = FIT0[key]; sync(); applyFit(); });
     $(`${key}Down`).onclick = () => nudge(key, -1); $(`${key}Up`).onclick = () => nudge(key, 1);
   }
-  $('resetFit').onclick = resetFit; $('recenter').onclick = $('recenter3d').onclick = recenter; $('hide').onclick = () => hideBrain(!st.hidden); $('align').onclick = startAlign;
+  $('resetFit').onclick = resetFit; $('recenter').onclick = $('recenter3d').onclick = recenter; $('hide').onclick = () => videoOnly(!st.hidden); $('align').onclick = startAlign;
   $('eyes').oninput = (e) => showEyes(e.target.checked); $('outline').oninput = (e) => { app.brain.head.visible = e.target.checked; wake(); };
   $('fitMore').onclick = () => { panel(true); openTab('fitTab'); };
   // lighting: kept when the view changes, like the fit
@@ -370,7 +371,7 @@ export function buildControls() {
   $('showAll').onclick = () => { app.brain.hidden.clear(); refreshRegions(); };
   $('stim').onclick = () => { if (!s.activity) { s.activity = true; sync(); applyLook(); } app.sim.stimulate(app.brain.selected); };
   // top bar and dock
-  $('cam').onclick = startCamera; $('free').onclick = () => { stopCamera(); setMode('free'); };
+  $('cam').onclick = () => videoOnly(false, true); $('videoOnly').onclick = () => videoOnly(true, true); $('free').onclick = () => { stopCamera(); setMode('free'); };
   $('photo').onclick = () => snapshot(); $('record').onclick = toggleRecording; $('panelToggle').onclick = () => panel();
   $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
   $('help').onclick = () => $('helpBox').showModal();
@@ -380,27 +381,39 @@ export function buildControls() {
   $('follow').oninput = (e) => setFollow(e.target.checked);
   document.addEventListener('input', (e) => { if (e.target.type === 'range') paint(e.target); });
   const start = (fn) => () => { $('welcome').close(); fn(); };
-  $('wCam').onclick = start(startCamera); $('w3d').onclick = start(() => {}); $('wTour').onclick = start(() => goTour(0)); $('welcome').addEventListener('close', () => remember('seen', '1'));
+  // in video only, using any brain control brings the brain back; the listeners run before the control's own
+  const back = (e) => { if (st.hidden && isFace()) { const t = e.target; if (e.type === 'click' ? t.closest('#panel button:not([role=tab]),#panel canvas,#align,.step:not(#zoomIn,#zoomOut)') : t.closest('#panel,#size,#height') && !t.matches('#search,#brain,#follow')) videoOnly(false); } };
+  for (const k of ['click', 'input']) document.addEventListener(k, back, true);
+  $('wCam').onclick = start(() => videoOnly(false, true)); $('w3d').onclick = start(() => {}); $('wTour').onclick = start(() => goTour(0)); $('welcome').addEventListener('close', () => remember('seen', '1'));
+  hooks.mode.push(() => { hideBrain(isFace() && plain); drawCard(); });
   hooks.mode.push(() => { if (isFace()) { endTour(); if (quizOn()) selectView('Major bundles'); } $('tip').hidden = true; });
   setHeading(() => (quizOn() ? '' : app.probe ? `At the marker: ${app.probe.name}` : tour !== null ? TOUR[tour].title : app.brain.subs.size === 1 ? `${subTitle(app.brain.meta.subs[[...app.brain.subs][0]])}${s.conn ? ': connections' : ''}` : app.brain.selected.size === 1 ? `${title(app.brain.meta.regions[[...app.brain.selected][0]])}${s.conn ? (s.lesion ? ': simulated lesion' : ': connections') : ''}` : current?.name ?? ''));
   keyboard(); probeMouse($('gl')); mouse(); setZoom(1); setFollow(true); buildRegions();
+}
+// Video only: the camera without the brain. `start` also turns the camera on.
+let plain = false;
+function videoOnly(on, start) {
+  plain = on; if (!isFace()) { if (start) startCamera(); return; }
+  if (on) { if (reelOn()) stopReel(true); if (quizOn()) selectView('Major bundles'); }
+  hideBrain(on); drawCard(); if (start && !st.source) startCamera();
 }
 export function panel(open = document.body.classList.contains('closed')) { document.body.classList.toggle('closed', !open); $('panelToggle').setAttribute('aria-expanded', open); $('panelToggle').title = open ? 'Hide panel (P)' : 'Show panel (P)'; }
 export const welcome = () => { try { if (localStorage.getItem('seen')) return; } catch { return; } $('welcome').showModal(); };
 
 function keyboard() {
-  const K = { '+': () => setZoom(s.zoom * 1.25), '=': () => setZoom(s.zoom * 1.25), '-': () => setZoom(s.zoom / 1.25), 0: () => setZoom(1), '[': () => nudge('size', -1), ']': () => nudge('size', 1), r: recenter, b: () => hideBrain(!st.hidden), e: startAlign,
+  const K = { '+': () => setZoom(s.zoom * 1.25), '=': () => setZoom(s.zoom * 1.25), '-': () => setZoom(s.zoom / 1.25), 0: () => setZoom(1), '[': () => nudge('size', -1), ']': () => nudge('size', 1), r: recenter, b: () => videoOnly(!st.hidden), e: startAlign,
     c: () => $('conn').click(), l: () => { if (!s.conn) $('conn').click(); $('lesion').click(); }, x: () => { toggleProbe(); if (s.probe.on) openTab('locate'); }, p: () => panel(), s: () => snapshot(), f: () => $('full').click(), '?': () => $('help').click(), escape: () => { if (!$('card').hidden) $('cardClose').click(); } };
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.target.matches?.('select,input[type=search]') || document.querySelector('dialog[open]')) return;
     if (e.key !== 'Escape' && !e.target.matches?.('input') && quizKey(e.key)) return;
     if (!e.target.matches?.('input') && reelKey(e.key)) { e.preventDefault(); return; }
+    if (st.hidden && 'xe[]'.includes(e.key.toLowerCase())) videoOnly(false);
     const k = K[e.key.toLowerCase()]; if (k) { k(); return; }
     if (s.probe.on && !e.target.matches?.('input') && e.target.getAttribute?.('role') !== 'tab') {
       const n = e.shiftKey ? 5 : 1, go = { ArrowLeft: () => stepSideways(-n), ArrowRight: () => stepSideways(n), ArrowUp: () => step(2, n), ArrowDown: () => step(2, -n), ',': () => step(1, -n), '<': () => step(1, -n), '.': () => step(1, n), '>': () => step(1, n) }[e.key];
       if (go) { e.preventDefault(); go(); return; }
     }
-    if (isFace() && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.target.matches?.('input') && !e.target.closest?.('#panel')) { e.preventDefault(); nudge('height', e.key === 'ArrowUp' ? 1 : -1); }
+    if (isFace() && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.target.matches?.('input') && !e.target.closest?.('#panel')) { e.preventDefault(); if (st.hidden) videoOnly(false); nudge('height', e.key === 'ArrowUp' ? 1 : -1); }
   });
 }
 function mouse() {

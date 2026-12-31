@@ -23,7 +23,9 @@ export function recenter() {
 }
 let noteTimer;
 export function note(t, stay) { $('fitNote').textContent = t; clearTimeout(noteTimer); if (t && !stay) noteTimer = setTimeout(() => { $('fitNote').textContent = ''; }, 5000); }
-export function hideBrain(on) { st.hidden = on; $('hide').setAttribute('aria-pressed', on); $('hide').textContent = on ? 'Show brain' : 'Hide brain'; wake(); }
+export function hideBrain(on) { // video only: the camera picture with nothing drawn on it
+  st.hidden = on; $('hide').setAttribute('aria-pressed', on); $('videoOnly').setAttribute('aria-pressed', on); $('cam').setAttribute('aria-pressed', isFace() && !on); $('hide').textContent = on ? 'Show brain' : 'Hide brain'; wake();
+}
 
 // ---- eyes: centers measured on the template MRI (MNI mm), replaced by a person's own if imported; drawn as plain 25 mm spheres
 let EYES = [new THREE.Vector3(34.4, 59, -43.2), new THREE.Vector3(-34.5, 59, -43)]; // subject's right, left: same order as tracker.pupils

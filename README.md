@@ -17,6 +17,7 @@ the camera off and explore the brain in 3D.
 - **Your own MRI:** with a 3D T1 scan and a Mac, see your own brain's shape and folds ([guide](docs/your-own-scan.md))
 - **Larger structures:** 18, such as the dlPFC, Broca's area and the visual cortex. Each opens into its Brodmann areas, and those into finer areas
 - **Conditions:** the areas often studied in 12 conditions, from depression to Parkinson's disease, and where brain treatments are aimed
+- **Video only:** see just your own camera picture; pick any view, region or feature and the brain comes back
 - **Locate:** a 3D marker with three linked MRI slices that says what lies at any point
 - **Simulate a lesion:** see which connections a damaged region would cut
 - **Show it:** a hands-free showcase of 24 features, about three minutes long, for a talk or a booth, plus pictures and videos up to 2 minutes long
@@ -26,7 +27,7 @@ template. Activity and functional links are computer-generated.
 
 ## Get it
 ### Mac (macOS 13 or later, Apple silicon or Intel)
-1. Download `BrainMirror-4.3.0-mac.zip` from **Releases** and open it.
+1. Download `BrainMirror-4.4.0-mac.zip` from **Releases** and open it.
 2. Drag **BrainMirror** to your Applications folder and open it.
 3. macOS will say it cannot check the app, because it is not signed with a paid Apple developer account. Open System Settings >
    Privacy & Security, scroll down and select **Open Anyway**. You only do this once.

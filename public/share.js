@@ -1,6 +1,6 @@
 // Saves what is on screen as a picture or a short video. Everything stays on this computer until the person shares it.
 import { $, app, el, status } from './state.js';
-import { camera, hooks, isFace, renderer, scene, wake } from './stage.js';
+import { camera, hooks, isFace, renderer, scene, st, wake } from './stage.js';
 import { labels } from './look.js';
 
 const NOTE = () => (app.brain.meta.person ? 'BrainMirror · brain shape from an MRI scan; fibers from an average template' : 'BrainMirror · average template brain, not a personal scan');
@@ -15,6 +15,7 @@ function compose(c, maxW = Infinity) {
     const g = x.createRadialGradient(W / 2, H * 0.45, 0, W / 2, H * 0.45, Math.max(W, H) * 0.65); g.addColorStop(0, '#1a2432'); g.addColorStop(1, '#0a0d12');
     x.fillStyle = g; x.fillRect(0, 0, W, H); x.drawImage(src, 0, 0, W, H);
   }
+  if (isFace() && st.hidden) return; // video only: nothing to label
   x.textBaseline = 'middle';
   for (const l of labels) if (l.shown) {
     x.fillStyle = 'rgba(12,17,24,.82)'; x.fillRect(l.x * u, (l.y - l.h / 2) * u, l.w * u, l.h * u);

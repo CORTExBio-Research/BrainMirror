@@ -74,7 +74,7 @@ export const recenterOrbit = () => orbit.target.copy(center());
 export function stopCamera() { st.stream?.getTracks().forEach((t) => t.stop()); st.stream = null; st.source = null; }
 export async function startCamera() {
   if (st.stream) return;
-  $('cam').disabled = true;
+  $('cam').disabled = $('videoOnly').disabled = true;
   try {
     status('Waiting for camera permission…');
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('this browser does not offer camera access here. Open the page at http://localhost');
@@ -88,7 +88,7 @@ export async function startCamera() {
     console.error(e); stopCamera(); setMode('free');
     status(e.name === 'NotAllowedError' ? (navigator.userAgent.includes('BrainMirrorApp') ? 'Camera access is off. Turn on BrainMirror in System Settings > Privacy & Security > Camera, then reopen the app.' : 'Camera access is blocked. Allow it in the address bar and in System Settings > Privacy & Security > Camera.')
       : e.name === 'NotFoundError' ? 'No camera found.' : e.name === 'NotReadableError' ? 'Another app may be using the camera. Close it and try again.' : `Could not start the camera: ${e.message}`);
-  } finally { $('cam').disabled = false; }
+  } finally { $('cam').disabled = $('videoOnly').disabled = false; }
 }
 export async function useSource(source) {
   if (!st.tracker) { status('Loading face tracking…'); st.tracker = await (await import('./tracker.js')).createTracker(); }
@@ -168,7 +168,7 @@ function frame(now) {
       const w = W * view.h, h = H * view.h;
       ctx.drawImage(st.source, ((view.cx + 1) / 2) * W - w / 2, ((1 - view.cy) / 2) * H - h / 2, w, h, 0, 0, W, H);
       if (s.dim > 0 && !st.hidden) { ctx.fillStyle = `rgba(8,11,16,${s.dim})`; ctx.fillRect(0, 0, W, H); }
-      status(st.faceSeen ? '' : 'Looking for your face. Face the camera in good light.');
+      status(st.faceSeen || st.hidden ? '' : 'Looking for your face. Face the camera in good light.');
     }
     const goal = st.faceSeen ? 1 : 0; st.fade += Math.sign(goal - st.fade) * Math.min(Math.abs(goal - st.fade), dt * 4);
   } else {
